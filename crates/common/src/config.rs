@@ -41,6 +41,36 @@ impl ShortcutConfig {
     }
 }
 
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PeripheralsConfig {
+    #[serde(default = "default_true")]
+    pub share_keyboard: bool,
+    #[serde(default = "default_true")]
+    pub share_mouse: bool,
+    #[serde(default)]
+    pub share_audio: bool,
+    #[serde(default)]
+    pub disabled_devices: Vec<String>,
+    #[serde(default)]
+    pub preferred_audio_sink: Option<String>,
+}
+
+impl Default for PeripheralsConfig {
+    fn default() -> Self {
+        Self {
+            share_keyboard: true,
+            share_mouse: true,
+            share_audio: false,
+            disabled_devices: Vec::new(),
+            preferred_audio_sink: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {
     pub device_id: String,
@@ -49,6 +79,8 @@ pub struct AppConfig {
     pub transfer_port: u16,
     pub shortcut: ShortcutConfig,
     pub default_target_id: Option<String>,
+    #[serde(default)]
+    pub peripherals: PeripheralsConfig,
 }
 
 impl AppConfig {
@@ -66,6 +98,7 @@ impl AppConfig {
             transfer_port: DEFAULT_TRANSFER_PORT,
             shortcut: ShortcutConfig::default(),
             default_target_id: None,
+            peripherals: PeripheralsConfig::default(),
         }
     }
 

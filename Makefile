@@ -46,6 +46,7 @@ ufw:
 	@if command -v ufw >/dev/null 2>&1; then \
 		sudo ufw allow from $(LAN_SUBNET) to any port 53318 proto udp comment 'periferical-sharing discovery'; \
 		sudo ufw allow from $(LAN_SUBNET) to any port 53319 proto tcp comment 'periferical-sharing tls'; \
+		sudo ufw allow from $(LAN_SUBNET) to any port 4713 proto tcp comment 'periferical-sharing pipewire audio'; \
 	else \
 		echo "ufw não encontrado, pulando configuração de firewall."; \
 	fi

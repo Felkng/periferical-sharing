@@ -209,6 +209,27 @@ async fn handle_ipc_client(
                 },
             }
         }
+        IpcRequest::UpdatePeripherals { peripherals } => {
+            let mut cfg = state.config.write().await;
+            cfg.peripherals = peripherals.clone();
+            let res = cfg.save(&state.data_dir);
+            drop(cfg);
+
+            let _ = state
+                .input_cmd_tx
+                .send(InputCommand::UpdatePeripherals(peripherals))
+                .await;
+            state.emit_state_changed().await;
+            match res {
+                Ok(()) => IpcResponse::Ok {
+                    message: Some("Preferências de periféricos salvas".to_string()),
+                    data: Some(state.build_status().await),
+                },
+                Err(e) => IpcResponse::Error {
+                    message: e.to_string(),
+                },
+            }
+        }
         IpcRequest::Subscribe => unreachable!(),
     };
 

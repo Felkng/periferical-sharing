@@ -9,6 +9,10 @@ import {
   Wifi,
   WifiOff,
   Keyboard,
+  Mouse,
+  Headphones,
+  Mic,
+  SlidersHorizontal,
   ArrowLeftRight,
   Star,
   Trash2,
@@ -17,9 +21,15 @@ import {
   X,
   RefreshCw,
 } from "lucide-react";
-import type { DaemonEvent, DaemonStatus, PendingPairRequest } from "./types";
+import type {
+  AudioDeviceInfo,
+  DaemonEvent,
+  DaemonStatus,
+  PendingPairRequest,
+  PeripheralsConfig,
+} from "./types";
 
-type Tab = "radar" | "saved" | "settings";
+type Tab = "radar" | "saved" | "peripherals" | "settings";
 
 const SHORTCUT_PRESETS: { label: string; keys: string[] }[] = [
   { label: "Super + Ctrl + P", keys: ["LEFTMETA", "LEFTCTRL", "P"] },
@@ -35,6 +45,7 @@ export default function App() {
   const [toast, setToast] = useState<{ text: string; kind: "ok" | "err" } | null>(null);
   const [pairingId, setPairingId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [audioDevices, setAudioDevices] = useState<AudioDeviceInfo[]>([]);
   const [aliasDraft, setAliasDraft] = useState("");
   const [shortcutDraft, setShortcutDraft] = useState<string[]>(["LEFTMETA", "LEFTCTRL", "P"]);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -170,6 +181,43 @@ export default function App() {
     }
   };
 
+  const fetchAudioDevices = async () => {
+    try {
+      const list = await invoke<AudioDeviceInfo[]>("list_audio_devices");
+      setAudioDevices(list);
+    } catch {
+      setAudioDevices([]);
+    }
+  };
+
+  const handleUpdatePeripherals = async (next: PeripheralsConfig) => {
+    try {
+      const st = await invoke<DaemonStatus>("update_peripherals", {
+        peripherals: next,
+      });
+      setStatus(st);
+      showToast("Preferências de periféricos atualizadas", "ok");
+      if (next.share_audio) {
+        fetchAudioDevices();
+      }
+    } catch (err) {
+      showToast(String(err), "err");
+    }
+  };
+
+  const handleToggleInputDevice = (deviceId: string) => {
+    if (!status) return;
+    const current = status.peripherals.disabled_devices;
+    const isDisabled = current.includes(deviceId);
+    const nextDisabled = isDisabled
+      ? current.filter((id) => id !== deviceId)
+      : [...current, deviceId];
+    handleUpdatePeripherals({
+      ...status.peripherals,
+      disabled_devices: nextDisabled,
+    });
+  };
+
   const handleSaveSettings = async () => {
     setSavingSettings(true);
     try {
@@ -221,6 +269,17 @@ export default function App() {
             {status && status.saved_peers.length > 0 && (
               <span className="badge">{status.saved_peers.length}</span>
             )}
+          </button>
+
+          <button
+            className={`nav-btn ${tab === "peripherals" ? "active" : ""}`}
+            onClick={() => {
+              fetchAudioDevices();
+              setTab("peripherals");
+            }}
+          >
+            <SlidersHorizontal size={18} />
+            <span>Periféricos</span>
           </button>
 
           <button
@@ -463,6 +522,188 @@ export default function App() {
                             <Trash2 size={16} />
                           </button>
                         </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {tab === "peripherals" && (
+              <section className="page">
+                <div className="section-header-row">
+                  <div className="section-header">
+                    <h2>Periféricos Compartilhados</h2>
+                    <span className="muted">
+                      Escolha quais categorias e dispositivos físicos são enviados ao alternar com {status.shortcut_label}
+                    </span>
+                  </div>
+                  <button
+                    className="btn ghost"
+                    onClick={() => {
+                      fetchStatus(false);
+                      fetchAudioDevices();
+                    }}
+                  >
+                    <RefreshCw size={15} />
+                    <span>Atualizar</span>
+                  </button>
+                </div>
+
+                <div className="category-grid">
+                  <div
+                    className={`category-card ${status.peripherals.share_keyboard ? "on" : ""}`}
+                    onClick={() =>
+                      handleUpdatePeripherals({
+                        ...status.peripherals,
+                        share_keyboard: !status.peripherals.share_keyboard,
+                      })
+                    }
+                  >
+                    <div className="category-top">
+                      <div className="device-icon active">
+                        <Keyboard size={20} />
+                      </div>
+                      <span
+                        className={`switch ${status.peripherals.share_keyboard ? "checked" : ""}`}
+                      />
+                    </div>
+                    <div className="category-title">Teclado</div>
+                    <div className="muted">Teclas e atalhos físicos</div>
+                  </div>
+
+                  <div
+                    className={`category-card ${status.peripherals.share_mouse ? "on" : ""}`}
+                    onClick={() =>
+                      handleUpdatePeripherals({
+                        ...status.peripherals,
+                        share_mouse: !status.peripherals.share_mouse,
+                      })
+                    }
+                  >
+                    <div className="category-top">
+                      <div className="device-icon active">
+                        <Mouse size={20} />
+                      </div>
+                      <span
+                        className={`switch ${status.peripherals.share_mouse ? "checked" : ""}`}
+                      />
+                    </div>
+                    <div className="category-title">Mouse</div>
+                    <div className="muted">Cursor, cliques e scroll</div>
+                  </div>
+
+                  <div
+                    className={`category-card ${status.peripherals.share_audio ? "on" : ""}`}
+                    onClick={() =>
+                      handleUpdatePeripherals({
+                        ...status.peripherals,
+                        share_audio: !status.peripherals.share_audio,
+                      })
+                    }
+                  >
+                    <div className="category-top">
+                      <div className="device-icon active">
+                        <Headphones size={20} />
+                      </div>
+                      <span
+                        className={`switch ${status.peripherals.share_audio ? "checked" : ""}`}
+                      />
+                    </div>
+                    <div className="category-title">Fone / Áudio</div>
+                    <div className="muted">PipeWire LAN (porta 4713)</div>
+                  </div>
+                </div>
+
+                <div className="section-header">
+                  <h2>Teclados e Mouses Detectados</h2>
+                  <span className="muted">
+                    Desative dispositivos específicos que você quer manter sempre locais
+                  </span>
+                </div>
+
+                {status.input_devices.length === 0 ? (
+                  <div className="empty-box">
+                    <Keyboard size={24} />
+                    <p>Nenhum dispositivo de entrada físico detectado.</p>
+                  </div>
+                ) : (
+                  <div className="cards-grid">
+                    {status.input_devices.map((dev) => (
+                      <div key={dev.id} className="device-card">
+                        <div className={`device-icon ${dev.enabled ? "active" : ""}`}>
+                          {dev.kind === "mouse" ? <Mouse size={20} /> : <Keyboard size={20} />}
+                        </div>
+                        <div className="device-body">
+                          <div className="device-name">
+                            {dev.name}
+                            <span className="default-pill">
+                              {dev.kind === "combo"
+                                ? "Teclado + Mouse"
+                                : dev.kind === "mouse"
+                                ? "Mouse"
+                                : "Teclado"}
+                            </span>
+                          </div>
+                          <div className="device-meta">
+                            <span className="mono">{dev.path}</span>
+                          </div>
+                        </div>
+                        <button
+                          className="toggle-btn"
+                          onClick={() => handleToggleInputDevice(dev.id)}
+                          aria-label={`Alternar ${dev.name}`}
+                        >
+                          <span className={`switch ${dev.enabled ? "checked" : ""}`} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="section-header">
+                  <h2>Fones de Ouvido e Áudio (PipeWire)</h2>
+                  <span className="muted">
+                    {status.peripherals.share_audio
+                      ? "Servidor de áudio PipeWire ativo na rede local (porta TCP 4713)"
+                      : "Ative o card Fone / Áudio acima para expor seu headset na rede local"}
+                  </span>
+                </div>
+
+                {audioDevices.length === 0 ? (
+                  <div className="empty-box">
+                    <Headphones size={24} />
+                    <p>Nenhum dispositivo de áudio PipeWire listado.</p>
+                  </div>
+                ) : (
+                  <div className="cards-grid">
+                    {audioDevices.map((aud) => (
+                      <div key={aud.name} className="device-card">
+                        <div className={`device-icon ${aud.is_default ? "active" : ""}`}>
+                          {aud.kind === "output" ? <Headphones size={20} /> : <Mic size={20} />}
+                        </div>
+                        <div className="device-body">
+                          <div className="device-name">
+                            {aud.description}
+                            {aud.is_default && <span className="default-pill">Padrão</span>}
+                          </div>
+                          <div className="device-meta">
+                            <span>{aud.kind === "output" ? "Saída de áudio" : "Microfone"}</span>
+                          </div>
+                        </div>
+                        {aud.kind === "output" && !aud.is_default && (
+                          <button
+                            className="btn ghost"
+                            onClick={() =>
+                              handleUpdatePeripherals({
+                                ...status.peripherals,
+                                preferred_audio_sink: aud.name,
+                              })
+                            }
+                          >
+                            Usar este fone
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>

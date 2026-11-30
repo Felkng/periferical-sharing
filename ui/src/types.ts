@@ -2,6 +2,31 @@ export interface ShortcutConfig {
   keys: string[];
 }
 
+export interface PeripheralsConfig {
+  share_keyboard: boolean;
+  share_mouse: boolean;
+  share_audio: boolean;
+  disabled_devices: string[];
+  preferred_audio_sink: string | null;
+}
+
+export type InputDeviceKind = "keyboard" | "mouse" | "combo";
+
+export interface InputDeviceInfo {
+  id: string;
+  name: string;
+  path: string;
+  kind: InputDeviceKind;
+  enabled: boolean;
+}
+
+export interface AudioDeviceInfo {
+  name: string;
+  description: string;
+  kind: "output" | "input";
+  is_default: boolean;
+}
+
 export interface DiscoveredPeer {
   device_id: string;
   alias: string;
@@ -59,6 +84,8 @@ export interface DaemonStatus {
   active_remote_target_alias: string | null;
   receiving_from_alias: string | null;
   default_target_id: string | null;
+  peripherals: PeripheralsConfig;
+  input_devices: InputDeviceInfo[];
   discovered: DiscoveredPeer[];
   saved_peers: SavedPeerStatus[];
   pending_requests: PendingPairRequest[];

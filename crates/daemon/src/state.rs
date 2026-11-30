@@ -1,8 +1,9 @@
 use anyhow::{anyhow, Result};
 use chrono::{DateTime, Utc};
-use common::config::{AppConfig, PeersStore, ShortcutConfig, TrustedPeer};
+use common::config::{AppConfig, PeersStore, PeripheralsConfig, ShortcutConfig, TrustedPeer};
 use common::ipc::{
-    DaemonEvent, DaemonStatus, DiscoveredPeer, PendingPairRequest, SavedPeerStatus,
+    DaemonEvent, DaemonStatus, DiscoveredPeer, InputDeviceInfo, PendingPairRequest,
+    SavedPeerStatus,
 };
 use common::protocol::{short_fingerprint, NetMessage, WireInputEvent};
 use std::collections::HashMap;
@@ -25,6 +26,7 @@ pub enum InputCommand {
     },
     Release,
     UpdateShortcut(ShortcutConfig),
+    UpdatePeripherals(PeripheralsConfig),
 }
 
 #[derive(Debug, Clone)]
@@ -58,6 +60,7 @@ pub struct AppState {
     pub discovered: RwLock<HashMap<String, DiscoveredEntry>>,
     pub connections: RwLock<HashMap<String, PeerConnection>>,
     pub pending_pairs: RwLock<HashMap<String, PendingPairEntry>>,
+    pub input_devices: RwLock<Vec<InputDeviceInfo>>,
     pub active_remote_target: RwLock<Option<String>>,
     pub receiving_from: RwLock<Option<String>>,
     pub events_tx: broadcast::Sender<DaemonEvent>,
@@ -83,6 +86,7 @@ impl AppState {
             discovered: RwLock::new(HashMap::new()),
             connections: RwLock::new(HashMap::new()),
             pending_pairs: RwLock::new(HashMap::new()),
+            input_devices: RwLock::new(Vec::new()),
             active_remote_target: RwLock::new(None),
             receiving_from: RwLock::new(None),
             events_tx,
@@ -156,6 +160,12 @@ impl AppState {
             .collect();
         pending_requests.sort_by(|a, b| a.received_at.cmp(&b.received_at));
 
+        let mut input_devices = self.input_devices.read().await.clone();
+        for d in &mut input_devices {
+            d.enabled = !cfg.peripherals.disabled_devices.contains(&d.id);
+        }
+        input_devices.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.path.cmp(&b.path)));
+
         DaemonStatus {
             device_id: cfg.device_id,
             alias: cfg.alias,
@@ -170,6 +180,8 @@ impl AppState {
             active_remote_target_alias,
             receiving_from_alias: receiving_from,
             default_target_id: cfg.default_target_id,
+            peripherals: cfg.peripherals,
+            input_devices,
             discovered,
             saved_peers,
             pending_requests,

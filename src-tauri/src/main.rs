@@ -1,9 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use common::config::ShortcutConfig;
+use common::config::{PeripheralsConfig, ShortcutConfig};
 use common::ipc::{DaemonEvent, DaemonStatus, IpcRequest, IpcResponse};
 use common::DEFAULT_SOCKET_PATH;
+use serde::Serialize;
 use std::path::PathBuf;
+use std::process::Command;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -104,6 +106,115 @@ async fn toggle_control(target_device_id: Option<String>) -> Result<String, Stri
     }
 }
 
+#[derive(Debug, Clone, Serialize)]
+struct AudioDeviceInfo {
+    name: String,
+    description: String,
+    kind: String, // "output" | "input"
+    is_default: bool,
+}
+
+fn sync_pipewire_audio_sharing(peripherals: &PeripheralsConfig) {
+    let Ok(out) = Command::new("pactl").args(["list", "short", "modules"]).output() else {
+        return;
+    };
+    let modules_txt = String::from_utf8_lossy(&out.stdout);
+    let existing_ids: Vec<String> = modules_txt
+        .lines()
+        .filter(|l| l.contains("module-native-protocol-tcp"))
+        .filter_map(|l| l.split_whitespace().next().map(|s| s.to_string()))
+        .collect();
+
+    if peripherals.share_audio {
+        if existing_ids.is_empty() {
+            let _ = Command::new("pactl")
+                .args([
+                    "load-module",
+                    "module-native-protocol-tcp",
+                    "port=4713",
+                    "auth-ip-acl=127.0.0.1;192.168.0.0/16;10.0.0.0/8",
+                ])
+                .output();
+        }
+        if let Some(ref sink) = peripherals.preferred_audio_sink {
+            let _ = Command::new("pactl")
+                .args(["set-default-sink", sink])
+                .output();
+        }
+    } else {
+        for id in existing_ids {
+            let _ = Command::new("pactl").args(["unload-module", &id]).output();
+        }
+    }
+}
+
+#[tauri::command]
+async fn list_audio_devices() -> Result<Vec<AudioDeviceInfo>, String> {
+    let default_sink = Command::new("pactl")
+        .args(["get-default-sink"])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let default_source = Command::new("pactl")
+        .args(["get-default-source"])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+
+    let mut devices = Vec::new();
+
+    for (cmd_kind, kind_label, def_name) in [
+        ("sinks", "output", &default_sink),
+        ("sources", "input", &default_source),
+    ] {
+        if let Ok(out) = Command::new("pactl")
+            .args(["-f", "json", "list", cmd_kind])
+            .output()
+        {
+            if let Ok(arr) = serde_json::from_slice::<Vec<serde_json::Value>>(&out.stdout) {
+                for item in arr {
+                    let name = item
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or_default()
+                        .to_string();
+                    if name.is_empty() || name.ends_with(".monitor") {
+                        continue;
+                    }
+                    let description = item
+                        .get("description")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or(&name)
+                        .to_string();
+                    devices.push(AudioDeviceInfo {
+                        is_default: &name == def_name,
+                        name,
+                        description,
+                        kind: kind_label.to_string(),
+                    });
+                }
+            }
+        }
+    }
+
+    Ok(devices)
+}
+
+#[tauri::command]
+async fn update_peripherals(peripherals: PeripheralsConfig) -> Result<DaemonStatus, String> {
+    sync_pipewire_audio_sharing(&peripherals);
+    match ipc_call(&IpcRequest::UpdatePeripherals { peripherals }).await? {
+        IpcResponse::Ok {
+            data: Some(status), ..
+        } => Ok(status),
+        IpcResponse::Error { message } => Err(message),
+        _ => Err("Resposta vazia do daemon".to_string()),
+    }
+}
+
 #[tauri::command]
 async fn update_config(
     alias: Option<String>,
@@ -165,6 +276,8 @@ fn main() {
             set_default_target,
             toggle_control,
             update_config,
+            update_peripherals,
+            list_audio_devices,
         ])
         .run(tauri::generate_context!())
         .expect("error while running periferical-sharing");

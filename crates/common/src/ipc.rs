@@ -1,7 +1,24 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::config::{ShortcutConfig, TrustedPeer};
+use crate::config::{PeripheralsConfig, ShortcutConfig, TrustedPeer};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum InputDeviceKind {
+    Keyboard,
+    Mouse,
+    Combo,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct InputDeviceInfo {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub kind: InputDeviceKind,
+    pub enabled: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiscoveredPeer {
@@ -54,6 +71,8 @@ pub struct DaemonStatus {
     pub active_remote_target_alias: Option<String>,
     pub receiving_from_alias: Option<String>,
     pub default_target_id: Option<String>,
+    pub peripherals: PeripheralsConfig,
+    pub input_devices: Vec<InputDeviceInfo>,
     pub discovered: Vec<DiscoveredPeer>,
     pub saved_peers: Vec<SavedPeerStatus>,
     pub pending_requests: Vec<PendingPairRequest>,
@@ -73,6 +92,9 @@ pub enum IpcRequest {
     UpdateConfig {
         alias: Option<String>,
         shortcut: Option<ShortcutConfig>,
+    },
+    UpdatePeripherals {
+        peripherals: PeripheralsConfig,
     },
     Subscribe,
 }
