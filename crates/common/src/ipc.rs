@@ -121,6 +121,12 @@ pub enum DaemonEvent {
         remote: bool,
         target_alias: Option<String>,
     },
+    RemoteAudioChanged {
+        active: bool,
+        server_ip: Option<String>,
+        port: u16,
+        alias: Option<String>,
+    },
     PairRequestReceived {
         request: PendingPairRequest,
     },

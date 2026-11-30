@@ -517,10 +517,22 @@ where
                 }
             }
             Ok(Ok(IncomingFrame::Json(msg))) => match msg {
-                NetMessage::ControlAcquire => {
+                NetMessage::ControlAcquire {
+                    share_audio,
+                    audio_port,
+                } => {
                     receiving_active = true;
                     *state.receiving_from.write().await = Some(alias.clone());
                     *state.receiving_from_id.write().await = Some(device_id.clone());
+                    if share_audio {
+                        let port = if audio_port == 0 { 4713 } else { audio_port };
+                        let _ = state.events_tx.send(DaemonEvent::RemoteAudioChanged {
+                            active: true,
+                            server_ip: Some(ip.clone()),
+                            port,
+                            alias: Some(alias.clone()),
+                        });
+                    }
                     state.emit_state_changed().await;
                 }
                 NetMessage::ControlRelease => {
@@ -528,6 +540,12 @@ where
                     virtual_out.release_all_modifiers();
                     *state.receiving_from.write().await = None;
                     *state.receiving_from_id.write().await = None;
+                    let _ = state.events_tx.send(DaemonEvent::RemoteAudioChanged {
+                        active: false,
+                        server_ip: None,
+                        port: 4713,
+                        alias: None,
+                    });
                     state.emit_state_changed().await;
                 }
                 NetMessage::RequestRelease => {
@@ -556,6 +574,12 @@ where
         virtual_out.release_all_modifiers();
         *state.receiving_from.write().await = None;
         *state.receiving_from_id.write().await = None;
+        let _ = state.events_tx.send(DaemonEvent::RemoteAudioChanged {
+            active: false,
+            server_ip: None,
+            port: 4713,
+            alias: None,
+        });
     }
     state.handle_peer_disconnected(&device_id).await;
     Ok(())

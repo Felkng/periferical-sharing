@@ -119,19 +119,27 @@ fn sync_pipewire_audio_sharing(peripherals: &PeripheralsConfig) {
         return;
     };
     let modules_txt = String::from_utf8_lossy(&out.stdout);
-    let existing_ids: Vec<String> = modules_txt
+    let tcp_lines: Vec<&str> = modules_txt
         .lines()
         .filter(|l| l.contains("module-native-protocol-tcp"))
-        .filter_map(|l| l.split_whitespace().next().map(|s| s.to_string()))
         .collect();
 
     if peripherals.share_audio {
-        if existing_ids.is_empty() {
+        let already_ok = tcp_lines
+            .iter()
+            .any(|l| l.contains("port=4713") && l.contains("auth-anonymous=1"));
+        if !already_ok {
+            for line in &tcp_lines {
+                if let Some(id) = line.split_whitespace().next() {
+                    let _ = Command::new("pactl").args(["unload-module", id]).output();
+                }
+            }
             let _ = Command::new("pactl")
                 .args([
                     "load-module",
                     "module-native-protocol-tcp",
                     "port=4713",
+                    "auth-anonymous=1",
                     "auth-ip-acl=127.0.0.1;192.168.0.0/16;10.0.0.0/8",
                 ])
                 .output();
@@ -142,8 +150,10 @@ fn sync_pipewire_audio_sharing(peripherals: &PeripheralsConfig) {
                 .output();
         }
     } else {
-        for id in existing_ids {
-            let _ = Command::new("pactl").args(["unload-module", &id]).output();
+        for line in &tcp_lines {
+            if let Some(id) = line.split_whitespace().next() {
+                let _ = Command::new("pactl").args(["unload-module", id]).output();
+            }
         }
     }
 }
