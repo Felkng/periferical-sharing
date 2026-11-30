@@ -1,6 +1,6 @@
 LAN_SUBNET ?= 192.168.1.0/24
 
-.PHONY: all deps ui test build release dev package install enable-services ufw clean
+.PHONY: all deps ui test build release dev package install update enable-services ufw clean
 
 all: build
 
@@ -30,6 +30,12 @@ install: deps
 	cd packaging && makepkg -si
 	$(MAKE) enable-services
 	$(MAKE) ufw
+
+update:
+	git pull --ff-only
+	cd packaging && makepkg -sfi
+	sudo systemctl restart periferical-sharingd
+	systemctl --user restart periferical-sharing-notify
 
 enable-services:
 	sudo systemctl enable --now periferical-sharingd

@@ -25,6 +25,12 @@ Se a sua rede local usar outra faixa de IP (o padrão é `192.168.1.0/24`), bast
 make install LAN_SUBNET=192.168.0.0/24
 ```
 
+### Atualizar para a versão mais recente
+
+```bash
+make update
+```
+
 ## Como usar
 
 1. Abra o **Periferical Sharing** nos dois computadores (pelo `walker` ou terminal: `periferical-sharing`).
