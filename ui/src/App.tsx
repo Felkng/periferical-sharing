@@ -34,6 +34,7 @@ export default function App() {
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; kind: "ok" | "err" } | null>(null);
   const [pairingId, setPairingId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [aliasDraft, setAliasDraft] = useState("");
   const [shortcutDraft, setShortcutDraft] = useState<string[]>(["LEFTMETA", "LEFTCTRL", "P"]);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -43,20 +44,43 @@ export default function App() {
     setTimeout(() => setToast(null), 3800);
   };
 
-  const fetchStatus = async () => {
+  const fetchStatus = async (syncDrafts = false) => {
     try {
       const st = await invoke<DaemonStatus>("get_status");
       setStatus(st);
       setOfflineMsg(null);
-      setAliasDraft(st.alias);
-      setShortcutDraft(st.shortcut.keys);
+      if (syncDrafts) {
+        setAliasDraft(st.alias);
+        setShortcutDraft(st.shortcut.keys);
+      }
     } catch (err) {
       setOfflineMsg(String(err));
     }
   };
 
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      const st = await invoke<DaemonStatus>("refresh_discovery");
+      setStatus(st);
+      setOfflineMsg(null);
+      setTimeout(() => {
+        fetchStatus(false);
+      }, 650);
+    } catch (err) {
+      setOfflineMsg(String(err));
+    } finally {
+      setTimeout(() => setRefreshing(false), 650);
+    }
+  };
+
   useEffect(() => {
-    fetchStatus();
+    fetchStatus(true);
+
+    // Automatic periodic refresh safety net alongside real-time IPC events
+    const pollTimer = setInterval(() => {
+      fetchStatus(false);
+    }, 3000);
 
     const unlistenEvent = listen<DaemonEvent>("daemon-event", (e) => {
       const payload = e.payload;
@@ -87,6 +111,7 @@ export default function App() {
     });
 
     return () => {
+      clearInterval(pollTimer);
       unlistenEvent.then((f) => f());
       unlistenOffline.then((f) => f());
     };
@@ -233,7 +258,7 @@ export default function App() {
             <WifiOff size={36} />
             <h2>Serviço em segundo plano offline</h2>
             <p>{offlineMsg}</p>
-            <button className="btn primary" onClick={fetchStatus}>
+            <button className="btn primary" onClick={() => fetchStatus(true)}>
               <RefreshCw size={16} />
               Tentar reconectar
             </button>
@@ -288,11 +313,22 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="section-header">
-                  <h2>Dispositivos na mesma rede Wi-Fi</h2>
-                  <span className="muted">
-                    Descoberta automática na porta UDP {status.discovery_port}
-                  </span>
+                <div className="section-header-row">
+                  <div className="section-header">
+                    <h2>Dispositivos na mesma rede Wi-Fi</h2>
+                    <span className="muted">
+                      Descoberta automática na porta UDP {status.discovery_port}
+                    </span>
+                  </div>
+                  <button
+                    className="btn ghost"
+                    disabled={refreshing}
+                    onClick={handleRefresh}
+                    title="Procurar dispositivos agora"
+                  >
+                    <RefreshCw size={15} className={refreshing ? "spin" : ""} />
+                    <span>{refreshing ? "Buscando..." : "Atualizar"}</span>
+                  </button>
                 </div>
 
                 {status.discovered.length === 0 ? (
@@ -345,11 +381,22 @@ export default function App() {
 
             {tab === "saved" && (
               <section className="page">
-                <div className="section-header">
-                  <h2>Dispositivos Salvos</h2>
-                  <span className="muted">
-                    Reconectam automaticamente em segundo plano ao iniciar o sistema
-                  </span>
+                <div className="section-header-row">
+                  <div className="section-header">
+                    <h2>Dispositivos Salvos</h2>
+                    <span className="muted">
+                      Reconectam automaticamente em segundo plano ao iniciar o sistema
+                    </span>
+                  </div>
+                  <button
+                    className="btn ghost"
+                    disabled={refreshing}
+                    onClick={handleRefresh}
+                    title="Atualizar status"
+                  >
+                    <RefreshCw size={15} className={refreshing ? "spin" : ""} />
+                    <span>Atualizar</span>
+                  </button>
                 </div>
 
                 {status.saved_peers.length === 0 ? (

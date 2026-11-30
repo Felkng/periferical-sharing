@@ -52,6 +52,17 @@ async fn get_status() -> Result<DaemonStatus, String> {
 }
 
 #[tauri::command]
+async fn refresh_discovery() -> Result<DaemonStatus, String> {
+    match ipc_call(&IpcRequest::RefreshDiscovery).await? {
+        IpcResponse::Ok {
+            data: Some(status), ..
+        } => Ok(status),
+        IpcResponse::Error { message } => Err(message),
+        _ => Err("Resposta vazia do daemon".to_string()),
+    }
+}
+
+#[tauri::command]
 async fn pair_device(device_id: String) -> Result<String, String> {
     match ipc_call(&IpcRequest::Pair { device_id }).await? {
         IpcResponse::Ok { message, .. } => {
@@ -147,6 +158,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_status,
+            refresh_discovery,
             pair_device,
             respond_pair,
             unpair_device,

@@ -94,6 +94,13 @@ async fn handle_ipc_client(
             message: None,
             data: Some(state.build_status().await),
         },
+        IpcRequest::RefreshDiscovery => {
+            let _ = state.refresh_discovery_tx.send(());
+            IpcResponse::Ok {
+                message: Some("Varredura da rede disparada".to_string()),
+                data: Some(state.build_status().await),
+            }
+        }
         IpcRequest::Pair { device_id } => {
             match initiate_pair(state.clone(), virtual_out.clone(), &device_id).await {
                 Ok(msg) => IpcResponse::Ok {

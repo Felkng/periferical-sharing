@@ -61,6 +61,7 @@ pub struct AppState {
     pub active_remote_target: RwLock<Option<String>>,
     pub receiving_from: RwLock<Option<String>>,
     pub events_tx: broadcast::Sender<DaemonEvent>,
+    pub refresh_discovery_tx: broadcast::Sender<()>,
     pub input_cmd_tx: mpsc::Sender<InputCommand>,
 }
 
@@ -73,6 +74,7 @@ impl AppState {
         input_cmd_tx: mpsc::Sender<InputCommand>,
     ) -> Arc<Self> {
         let (events_tx, _) = broadcast::channel(128);
+        let (refresh_discovery_tx, _) = broadcast::channel(16);
         Arc::new(Self {
             data_dir,
             config: RwLock::new(config),
@@ -84,6 +86,7 @@ impl AppState {
             active_remote_target: RwLock::new(None),
             receiving_from: RwLock::new(None),
             events_tx,
+            refresh_discovery_tx,
             input_cmd_tx,
         })
     }

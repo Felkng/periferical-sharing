@@ -63,6 +63,7 @@ pub struct DaemonStatus {
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum IpcRequest {
     GetStatus,
+    RefreshDiscovery,
     Pair { device_id: String },
     RespondPair { request_id: String, accept: bool },
     Unpair { device_id: String },

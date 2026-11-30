@@ -10,6 +10,8 @@ pub struct DiscoveryBeacon {
     pub os: String,
     pub transfer_port: u16,
     pub fingerprint: String,
+    #[serde(default)]
+    pub is_reply: bool,
 }
 
 impl DiscoveryBeacon {
