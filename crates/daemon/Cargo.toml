@@ -1,0 +1,27 @@
+[package]
+name = "periferical-sharingd"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "periferical-sharingd"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+common.workspace = true
+evdev = { version = "0.12", features = ["tokio"] }
+if-addrs = "0.13"
+libc = "0.2"
+rcgen = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pemfile = "2"
+serde.workspace = true
+serde_json.workspace = true
+socket2 = "0.5"
+tokio.workspace = true
+tokio-rustls = "0.26"
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
