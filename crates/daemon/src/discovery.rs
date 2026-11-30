@@ -13,11 +13,26 @@ use crate::state::{AppState, DiscoveredEntry};
 
 async fn build_beacon(state: &AppState, is_reply: bool) -> DiscoveryBeacon {
     let cfg = state.config.read().await.clone();
+    let os_name = if cfg!(target_os = "macos") {
+        "macOS".to_string()
+    } else {
+        std::fs::read_to_string("/etc/os-release")
+            .ok()
+            .and_then(|content| {
+                for line in content.lines() {
+                    if let Some(name) = line.strip_prefix("PRETTY_NAME=") {
+                        return Some(name.trim_matches('"').to_string());
+                    }
+                }
+                None
+            })
+            .unwrap_or_else(|| "Linux".to_string())
+    };
     DiscoveryBeacon {
         protocol_version: DiscoveryBeacon::CURRENT_VERSION,
         device_id: cfg.device_id,
         alias: cfg.alias,
-        os: "Arch Linux".to_string(),
+        os: os_name,
         transfer_port: cfg.transfer_port,
         fingerprint: state.fingerprint.clone(),
         is_reply,

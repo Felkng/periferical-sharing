@@ -1,19 +1,18 @@
 use anyhow::{Context, Result};
-use common::config::{PeripheralsConfig, ShortcutConfig};
+use common::config::PeripheralsConfig;
 use common::ipc::{InputDeviceInfo, InputDeviceKind};
 use common::protocol::WireInputEvent;
 use evdev::uinput::{VirtualDevice, VirtualDeviceBuilder};
 use evdev::{AttributeSet, Device, EventType, InputEvent, Key, RelativeAxisType};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tracing::{debug, info, warn};
 
+use super::{ShortcutMatcher, VIRTUAL_DEVICE_NAME};
 use crate::state::{AppState, InputCommand, OutboundFrame};
-
-pub const VIRTUAL_DEVICE_NAME: &str = "periferical-sharing-virtual-input";
 
 /// Virtual keyboard + mouse created via `/dev/uinput` to inject events received over LAN.
 pub struct VirtualOutput {
@@ -110,143 +109,6 @@ fn create_virtual_device() -> Result<VirtualDevice> {
         .context("failed building uinput virtual device")?;
 
     Ok(dev)
-}
-
-/// Maps canonical shortcut key strings (e.g. "LEFTMETA", "LEFTCTRL", "P") to evdev Key codes.
-pub fn parse_key_name(name: &str) -> Option<Key> {
-    let upper = name.trim().to_ascii_uppercase();
-    match upper.as_str() {
-        "LEFTMETA" | "SUPER" | "META" => Some(Key::KEY_LEFTMETA),
-        "RIGHTMETA" => Some(Key::KEY_RIGHTMETA),
-        "LEFTCTRL" | "CTRL" => Some(Key::KEY_LEFTCTRL),
-        "RIGHTCTRL" => Some(Key::KEY_RIGHTCTRL),
-        "LEFTALT" | "ALT" => Some(Key::KEY_LEFTALT),
-        "RIGHTALT" => Some(Key::KEY_RIGHTALT),
-        "LEFTSHIFT" | "SHIFT" => Some(Key::KEY_LEFTSHIFT),
-        "RIGHTSHIFT" => Some(Key::KEY_RIGHTSHIFT),
-        "A" => Some(Key::KEY_A),
-        "B" => Some(Key::KEY_B),
-        "C" => Some(Key::KEY_C),
-        "D" => Some(Key::KEY_D),
-        "E" => Some(Key::KEY_E),
-        "F" => Some(Key::KEY_F),
-        "G" => Some(Key::KEY_G),
-        "H" => Some(Key::KEY_H),
-        "I" => Some(Key::KEY_I),
-        "J" => Some(Key::KEY_J),
-        "K" => Some(Key::KEY_K),
-        "L" => Some(Key::KEY_L),
-        "M" => Some(Key::KEY_M),
-        "N" => Some(Key::KEY_N),
-        "O" => Some(Key::KEY_O),
-        "P" => Some(Key::KEY_P),
-        "Q" => Some(Key::KEY_Q),
-        "R" => Some(Key::KEY_R),
-        "S" => Some(Key::KEY_S),
-        "T" => Some(Key::KEY_T),
-        "U" => Some(Key::KEY_U),
-        "V" => Some(Key::KEY_V),
-        "W" => Some(Key::KEY_W),
-        "X" => Some(Key::KEY_X),
-        "Y" => Some(Key::KEY_Y),
-        "Z" => Some(Key::KEY_Z),
-        "F1" => Some(Key::KEY_F1),
-        "F2" => Some(Key::KEY_F2),
-        "F3" => Some(Key::KEY_F3),
-        "F4" => Some(Key::KEY_F4),
-        "F5" => Some(Key::KEY_F5),
-        "F6" => Some(Key::KEY_F6),
-        "F7" => Some(Key::KEY_F7),
-        "F8" => Some(Key::KEY_F8),
-        "F9" => Some(Key::KEY_F9),
-        "F10" => Some(Key::KEY_F10),
-        "F11" => Some(Key::KEY_F11),
-        "F12" => Some(Key::KEY_F12),
-        "SCROLLLOCK" => Some(Key::KEY_SCROLLLOCK),
-        "PAUSE" => Some(Key::KEY_PAUSE),
-        "INSERT" => Some(Key::KEY_INSERT),
-        "TAB" => Some(Key::KEY_TAB),
-        "SPACE" => Some(Key::KEY_SPACE),
-        _ => None,
-    }
-}
-
-fn normalize_modifier(code: u16) -> u16 {
-    if code == Key::KEY_RIGHTMETA.code() {
-        Key::KEY_LEFTMETA.code()
-    } else if code == Key::KEY_RIGHTCTRL.code() {
-        Key::KEY_LEFTCTRL.code()
-    } else if code == Key::KEY_RIGHTALT.code() {
-        Key::KEY_LEFTALT.code()
-    } else if code == Key::KEY_RIGHTSHIFT.code() {
-        Key::KEY_LEFTSHIFT.code()
-    } else {
-        code
-    }
-}
-
-#[derive(Debug)]
-pub struct ShortcutMatcher {
-    required: HashSet<u16>,
-    pressed: HashSet<u16>,
-    armed: bool,
-}
-
-impl ShortcutMatcher {
-    pub fn new(cfg: &ShortcutConfig) -> Self {
-        let required = cfg
-            .keys
-            .iter()
-            .filter_map(|k| parse_key_name(k))
-            .map(|k| normalize_modifier(k.code()))
-            .collect();
-        Self {
-            required,
-            pressed: HashSet::new(),
-            armed: true,
-        }
-    }
-
-    pub fn update_shortcut(&mut self, cfg: &ShortcutConfig) {
-        self.required = cfg
-            .keys
-            .iter()
-            .filter_map(|k| parse_key_name(k))
-            .map(|k| normalize_modifier(k.code()))
-            .collect();
-        self.pressed.clear();
-        self.armed = true;
-    }
-
-    /// Processes a KEY event (value: 0=up, 1=down, 2=repeat).
-    /// Returns true exactly once when all required keys are pressed simultaneously.
-    pub fn on_key(&mut self, code: u16, value: i32) -> bool {
-        let norm = normalize_modifier(code);
-        match value {
-            1 => {
-                self.pressed.insert(norm);
-                if self.armed
-                    && !self.required.is_empty()
-                    && self.required.is_subset(&self.pressed)
-                {
-                    self.armed = false;
-                    return true;
-                }
-            }
-            0 => {
-                self.pressed.remove(&norm);
-                if !self.required.is_subset(&self.pressed) {
-                    self.armed = true;
-                }
-            }
-            _ => {}
-        }
-        false
-    }
-
-    pub fn pressed_codes(&self) -> Vec<u16> {
-        self.pressed.iter().copied().collect()
-    }
 }
 
 struct SharedGrabState {
@@ -563,31 +425,5 @@ async fn scan_and_spawn_devices(
         *guard = found_infos;
         drop(guard);
         state.emit_state_changed().await;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn shortcut_super_ctrl_p_triggers_once_and_rearms() {
-        let mut matcher = ShortcutMatcher::new(&ShortcutConfig::default());
-        assert!(!matcher.on_key(Key::KEY_LEFTMETA.code(), 1));
-        assert!(!matcher.on_key(Key::KEY_LEFTCTRL.code(), 1));
-        assert!(matcher.on_key(Key::KEY_P.code(), 1));
-        // Repeat should not retrigger
-        assert!(!matcher.on_key(Key::KEY_P.code(), 2));
-        // Release P and press again should retrigger
-        assert!(!matcher.on_key(Key::KEY_P.code(), 0));
-        assert!(matcher.on_key(Key::KEY_P.code(), 1));
-    }
-
-    #[test]
-    fn right_modifiers_also_match_shortcut() {
-        let mut matcher = ShortcutMatcher::new(&ShortcutConfig::default());
-        assert!(!matcher.on_key(Key::KEY_RIGHTMETA.code(), 1));
-        assert!(!matcher.on_key(Key::KEY_RIGHTCTRL.code(), 1));
-        assert!(matcher.on_key(Key::KEY_P.code(), 1));
     }
 }
