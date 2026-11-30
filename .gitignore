@@ -1,0 +1,8 @@
+/target
+/ui/node_modules
+/ui/dist
+/packaging/pkg
+/packaging/src
+/packaging/*.pkg.tar.*
+*.log
+.DS_Store
