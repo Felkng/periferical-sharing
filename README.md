@@ -13,21 +13,16 @@ Aplicação desktop Linux para compartilhar teclado e mouse entre computadores *
 
 ## Instalação no Arch Linux (PC e Notebook)
 
+Um único comando instala as dependências ausentes, compila e instala o pacote, ativa os serviços em segundo plano no boot e libera as portas locais no `ufw` (caso instalado):
+
 ```bash
-# 1. Instalar dependências de build (caso ainda não tenha)
-sudo pacman -S --needed rust patchelf pnpm nodejs webkit2gtk-4.1 libevdev libnotify
+make install
+```
 
-# 2. Empacotar e instalar
-cd packaging
-makepkg -si
+Se a sua rede local usar outra faixa de IP (o padrão é `192.168.1.0/24`), basta informar:
 
-# 3. Ativar o serviço em segundo plano no boot e as notificações
-sudo systemctl enable --now periferical-sharingd
-systemctl --user enable --now periferical-sharing-notify
-
-# 4. Liberar portas na rede local (caso utilize ufw)
-sudo ufw allow from 192.168.1.0/24 to any port 53318 proto udp comment 'periferical-sharing discovery'
-sudo ufw allow from 192.168.1.0/24 to any port 53319 proto tcp comment 'periferical-sharing tls'
+```bash
+make install LAN_SUBNET=192.168.0.0/24
 ```
 
 ## Como usar

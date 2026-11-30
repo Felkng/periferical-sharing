@@ -1,6 +1,11 @@
-.PHONY: all ui test build release dev package install enable-services ufw clean
+LAN_SUBNET ?= 192.168.1.0/24
+
+.PHONY: all deps ui test build release dev package install enable-services ufw clean
 
 all: build
+
+deps:
+	sudo pacman -S --needed rust patchelf pnpm nodejs webkit2gtk-4.1 libevdev libnotify
 
 ui:
 	pnpm --dir ui install --frozen-lockfile || pnpm --dir ui install
@@ -21,16 +26,22 @@ dev:
 package:
 	cd packaging && makepkg -sf
 
-install:
+install: deps
 	cd packaging && makepkg -si
+	$(MAKE) enable-services
+	$(MAKE) ufw
 
 enable-services:
 	sudo systemctl enable --now periferical-sharingd
 	systemctl --user enable --now periferical-sharing-notify
 
 ufw:
-	sudo ufw allow from 192.168.1.0/24 to any port 53318 proto udp comment 'periferical-sharing discovery'
-	sudo ufw allow from 192.168.1.0/24 to any port 53319 proto tcp comment 'periferical-sharing tls'
+	@if command -v ufw >/dev/null 2>&1; then \
+		sudo ufw allow from $(LAN_SUBNET) to any port 53318 proto udp comment 'periferical-sharing discovery'; \
+		sudo ufw allow from $(LAN_SUBNET) to any port 53319 proto tcp comment 'periferical-sharing tls'; \
+	else \
+		echo "ufw não encontrado, pulando configuração de firewall."; \
+	fi
 
 clean:
 	cargo clean
