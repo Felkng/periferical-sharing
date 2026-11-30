@@ -225,7 +225,12 @@ mod tests {
     #[test]
     fn shortcut_default_label() {
         let sc = ShortcutConfig::default();
-        assert_eq!(sc.display_label(), "Super + Ctrl + P");
+        let expected = if cfg!(target_os = "macos") {
+            "Cmd + Ctrl + P"
+        } else {
+            "Super + Ctrl + P"
+        };
+        assert_eq!(sc.display_label(), expected);
     }
 
     #[test]
