@@ -1,0 +1,28 @@
+pkgname=periferical-sharing
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="LAN keyboard and mouse sharing desktop app (LocalSend-style) with Rust evdev/uinput daemon and Tauri v2 UI"
+arch=('x86_64')
+url="https://github.com/felkng/periferical-sharing"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libevdev' 'libnotify' 'openssl')
+makedepends=('rust' 'cargo' 'nodejs' 'pnpm' 'patchelf')
+
+build() {
+    cd "$startdir/.."
+    pnpm --dir ui install --frozen-lockfile || pnpm --dir ui install
+    pnpm --dir ui build
+    cargo build --release --workspace
+}
+
+package() {
+    cd "$startdir/.."
+    install -Dm755 "target/release/periferical-sharingd" "$pkgdir/usr/bin/periferical-sharingd"
+    install -Dm755 "target/release/periferical-sharing-ctl" "$pkgdir/usr/bin/periferical-sharing-ctl"
+    install -Dm755 "target/release/periferical-sharing" "$pkgdir/usr/bin/periferical-sharing"
+
+    install -Dm644 "packaging/periferical-sharingd.service" "$pkgdir/usr/lib/systemd/system/periferical-sharingd.service"
+    install -Dm644 "packaging/periferical-sharing-notify.service" "$pkgdir/usr/lib/systemd/user/periferical-sharing-notify.service"
+    install -Dm644 "packaging/periferical-sharing.desktop" "$pkgdir/usr/share/applications/periferical-sharing.desktop"
+    install -Dm644 "src-tauri/icons/icon.png" "$pkgdir/usr/share/icons/hicolor/128x128/apps/periferical-sharing.png"
+}
