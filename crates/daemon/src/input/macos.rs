@@ -123,7 +123,43 @@ extern "C" {
     fn CFRelease(cf: *mut c_void);
     fn AXIsProcessTrusted() -> bool;
 
+    fn CFStringCreateWithCString(
+        alloc: *mut c_void,
+        c_str: *const std::os::raw::c_char,
+        encoding: u32,
+    ) -> CFStringRef;
+    fn CFPreferencesAppSynchronize(app_id: CFStringRef) -> u8;
+    fn CFPreferencesGetAppBooleanValue(
+        key: CFStringRef,
+        app_id: CFStringRef,
+        key_exists_and_has_valid_format: *mut u8,
+    ) -> u8;
+
     static kCFRunLoopCommonModes: CFStringRef;
+    static kCFPreferencesAnyApplication: CFStringRef;
+}
+
+const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
+
+/// Reads the "natural scrolling" preference, which macOS applies to scroll
+/// deltas before they reach the event tap. The key is absent until the user
+/// changes the setting, and the system default is natural scrolling on.
+fn natural_scrolling_enabled() -> bool {
+    unsafe {
+        let key = CFStringCreateWithCString(
+            null_mut(),
+            c"com.apple.swipescrolldirection".as_ptr(),
+            K_CF_STRING_ENCODING_UTF8,
+        );
+        if key.is_null() {
+            return true;
+        }
+        CFPreferencesAppSynchronize(kCFPreferencesAnyApplication);
+        let mut exists: u8 = 0;
+        let value = CFPreferencesGetAppBooleanValue(key, kCFPreferencesAnyApplication, &mut exists);
+        CFRelease(key as *mut c_void);
+        exists == 0 || value != 0
+    }
 }
 
 /// Virtual keyboard + mouse controller using macOS CoreGraphics event synthesis.
@@ -266,6 +302,7 @@ struct SharedGrabState {
     peripherals: PeripheralsConfig,
     state: Arc<AppState>,
     runtime: tokio::runtime::Handle,
+    natural_scrolling: bool,
     tap_port: Option<CFMachPortRef>,
 }
 
@@ -415,8 +452,13 @@ extern "C" fn event_tap_callback(
             }
             kCGEventScrollWheel => {
                 if shared.peripherals.share_mouse {
-                    let dy = unsafe { CGEventGetIntegerValueField(event, kCGScrollWheelEventDeltaAxis1) } as i32;
-                    let dx = unsafe { CGEventGetIntegerValueField(event, kCGScrollWheelEventDeltaAxis2) } as i32;
+                    // Send the physical direction so the target applies its own
+                    // scrolling preference, as it would for a local device.
+                    let direction = if shared.natural_scrolling { -1 } else { 1 };
+                    let dy = direction
+                        * unsafe { CGEventGetIntegerValueField(event, kCGScrollWheelEventDeltaAxis1) } as i32;
+                    let dx = direction
+                        * unsafe { CGEventGetIntegerValueField(event, kCGScrollWheelEventDeltaAxis2) } as i32;
                     if dy != 0 {
                         let _ = tx.try_send(OutboundFrame::Input(WireInputEvent {
                             ev_type: 2,
@@ -489,6 +531,7 @@ pub async fn run_input_manager(
         peripherals: initial_peripherals,
         state: state.clone(),
         runtime: tokio::runtime::Handle::current(),
+        natural_scrolling: natural_scrolling_enabled(),
         tap_port: None,
     }));
 
@@ -549,6 +592,7 @@ pub async fn run_input_manager(
                 let held_keys = {
                     let mut guard = shared.lock().unwrap();
                     guard.remote_tx = Some(tx.clone());
+                    guard.natural_scrolling = natural_scrolling_enabled();
                     guard.matcher.pressed_codes()
                 };
                 for code in held_keys {
