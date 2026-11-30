@@ -32,8 +32,9 @@ install: deps
 	$(MAKE) ufw
 
 update:
-	git pull --ff-only
+	git pull --ff-only origin main
 	cd packaging && makepkg -sfi
+	$(MAKE) ufw
 	sudo systemctl restart periferical-sharingd
 	systemctl --user restart periferical-sharing-notify
 
