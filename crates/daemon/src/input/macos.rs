@@ -421,6 +421,13 @@ extern "C" fn event_tap_callback(
                 }
                 return null_mut();
             }
+        } else if shared.remote_tx.is_some() && shared.peripherals.share_keyboard {
+            // A key with no Linux equivalent must not leak to the Mac while
+            // the keyboard drives the peer.
+            if event_type == kCGEventKeyDown {
+                info!("Dropping unmapped macOS keycode 0x{:02X} while control is remote", raw_keycode);
+            }
+            return null_mut();
         }
     }
 
@@ -764,6 +771,46 @@ pub fn mac_to_evdev_keycode(mac: u16) -> Option<u16> {
         0x7C => Some(KEY_RIGHT),
         0x7D => Some(KEY_DOWN),
         0x7E => Some(KEY_UP),
+        0x0A => Some(KEY_102ND),
+        0x40 => Some(KEY_F17),
+        0x41 => Some(KEY_KPDOT),
+        0x43 => Some(KEY_KPASTERISK),
+        0x45 => Some(KEY_KPPLUS),
+        0x47 => Some(KEY_NUMLOCK),
+        0x48 => Some(KEY_VOLUMEUP),
+        0x49 => Some(KEY_VOLUMEDOWN),
+        0x4A => Some(KEY_MUTE),
+        0x4B => Some(KEY_KPSLASH),
+        0x4C => Some(KEY_KPENTER),
+        0x4E => Some(KEY_KPMINUS),
+        0x4F => Some(KEY_F18),
+        0x50 => Some(KEY_F19),
+        0x51 => Some(KEY_KPEQUAL),
+        0x52 => Some(KEY_KP0),
+        0x53 => Some(KEY_KP1),
+        0x54 => Some(KEY_KP2),
+        0x55 => Some(KEY_KP3),
+        0x56 => Some(KEY_KP4),
+        0x57 => Some(KEY_KP5),
+        0x58 => Some(KEY_KP6),
+        0x59 => Some(KEY_KP7),
+        0x5A => Some(KEY_F20),
+        0x5B => Some(KEY_KP8),
+        0x5C => Some(KEY_KP9),
+        0x5D => Some(KEY_YEN),
+        0x5E => Some(KEY_RO),
+        0x5F => Some(KEY_KPCOMMA),
+        0x69 => Some(KEY_F13),
+        0x6A => Some(KEY_F16),
+        0x6B => Some(KEY_F14),
+        0x6E => Some(KEY_COMPOSE),
+        0x71 => Some(KEY_F15),
+        0x72 => Some(KEY_INSERT),
+        0x73 => Some(KEY_HOME),
+        0x74 => Some(KEY_PAGEUP),
+        0x75 => Some(KEY_DELETE),
+        0x77 => Some(KEY_END),
+        0x79 => Some(KEY_PAGEDOWN),
         _ => None,
     }
 }
@@ -847,6 +894,65 @@ pub fn evdev_to_mac_keycode(evdev: u16) -> Option<u16> {
         KEY_RIGHT => Some(0x7C),
         KEY_DOWN => Some(0x7D),
         KEY_UP => Some(0x7E),
+        KEY_102ND => Some(0x0A),
+        KEY_F17 => Some(0x40),
+        KEY_KPDOT => Some(0x41),
+        KEY_KPASTERISK => Some(0x43),
+        KEY_KPPLUS => Some(0x45),
+        KEY_NUMLOCK => Some(0x47),
+        KEY_VOLUMEUP => Some(0x48),
+        KEY_VOLUMEDOWN => Some(0x49),
+        KEY_MUTE => Some(0x4A),
+        KEY_KPSLASH => Some(0x4B),
+        KEY_KPENTER => Some(0x4C),
+        KEY_KPMINUS => Some(0x4E),
+        KEY_F18 => Some(0x4F),
+        KEY_F19 => Some(0x50),
+        KEY_KPEQUAL => Some(0x51),
+        KEY_KP0 => Some(0x52),
+        KEY_KP1 => Some(0x53),
+        KEY_KP2 => Some(0x54),
+        KEY_KP3 => Some(0x55),
+        KEY_KP4 => Some(0x56),
+        KEY_KP5 => Some(0x57),
+        KEY_KP6 => Some(0x58),
+        KEY_KP7 => Some(0x59),
+        KEY_F20 => Some(0x5A),
+        KEY_KP8 => Some(0x5B),
+        KEY_KP9 => Some(0x5C),
+        KEY_YEN => Some(0x5D),
+        KEY_RO => Some(0x5E),
+        KEY_KPCOMMA => Some(0x5F),
+        KEY_F13 => Some(0x69),
+        KEY_F16 => Some(0x6A),
+        KEY_F14 => Some(0x6B),
+        KEY_COMPOSE => Some(0x6E),
+        KEY_F15 => Some(0x71),
+        KEY_INSERT => Some(0x72),
+        KEY_HOME => Some(0x73),
+        KEY_PAGEUP => Some(0x74),
+        KEY_DELETE => Some(0x75),
+        KEY_END => Some(0x77),
+        KEY_PAGEDOWN => Some(0x79),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_mapped_mac_keycode_round_trips() {
+        for mac in 0u16..=0x7F {
+            if let Some(evdev) = mac_to_evdev_keycode(mac) {
+                assert_eq!(evdev_to_mac_keycode(evdev), Some(mac), "mac keycode 0x{mac:02X}");
+            }
+        }
+    }
+
+    #[test]
+    fn abnt2_slash_key_maps_to_linux_ro() {
+        assert_eq!(mac_to_evdev_keycode(0x5E), Some(KEY_RO));
     }
 }
