@@ -1,7 +1,7 @@
 use anyhow::{anyhow, Context, Result};
 use clap::{Parser, Subcommand};
+use common::default_socket_path;
 use common::ipc::{DaemonEvent, IpcRequest, IpcResponse};
-use common::DEFAULT_SOCKET_PATH;
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
@@ -11,7 +11,7 @@ use tokio::net::UnixStream;
 #[derive(Parser)]
 #[command(name = "periferical-sharing-ctl", about = "CLI de controle do periferical-sharing")]
 struct Cli {
-    #[arg(long, env = "PERIFERICAL_SHARING_SOCKET", default_value = DEFAULT_SOCKET_PATH)]
+    #[arg(long, env = "PERIFERICAL_SHARING_SOCKET", default_value_os_t = default_socket_path())]
     socket: PathBuf,
 
     #[command(subcommand)]
@@ -218,7 +218,23 @@ fn handle_event_notify(ev: DaemonEvent) {
 }
 
 fn send_notification(urgency: &str, title: &str, body: &str) {
-    let _ = Command::new("notify-send")
-        .args(["-a", "Periferical Sharing", "-u", urgency, title, body])
-        .spawn();
+    #[cfg(target_os = "macos")]
+    {
+        let _ = urgency;
+        let escaped_title = title.replace('\\', "\\\\").replace('"', "\\\"");
+        let escaped_body = body.replace('\\', "\\\\").replace('"', "\\\"");
+        let script = format!(
+            "display notification \"{}\" with title \"{}\"",
+            escaped_body, escaped_title
+        );
+        let _ = Command::new("osascript")
+            .args(["-e", &script])
+            .spawn();
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = Command::new("notify-send")
+            .args(["-a", "Periferical Sharing", "-u", urgency, title, body])
+            .spawn();
+    }
 }
