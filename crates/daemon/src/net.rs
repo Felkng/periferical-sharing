@@ -477,7 +477,6 @@ where
         conns.insert(
             device_id.clone(),
             PeerConnection {
-                device_id: device_id.clone(),
                 alias: alias.clone(),
                 ip: ip.clone(),
                 tx: tx.clone(),

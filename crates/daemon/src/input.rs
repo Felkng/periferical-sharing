@@ -285,10 +285,7 @@ pub async fn run_input_manager(
 
     while let Some(cmd) = cmd_rx.recv().await {
         match cmd {
-            InputCommand::GrabAndForward {
-                target_device_id: _,
-                tx,
-            } => {
+            InputCommand::GrabAndForward { tx } => {
                 let held_keys = {
                     let mut guard = shared.lock().unwrap();
                     guard.remote_tx = Some(tx.clone());

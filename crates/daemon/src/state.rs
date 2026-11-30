@@ -21,7 +21,6 @@ pub enum OutboundFrame {
 #[derive(Debug, Clone)]
 pub enum InputCommand {
     GrabAndForward {
-        target_device_id: String,
         tx: mpsc::Sender<OutboundFrame>,
     },
     Release,
@@ -41,7 +40,6 @@ pub struct DiscoveredEntry {
 
 #[derive(Debug, Clone)]
 pub struct PeerConnection {
-    pub device_id: String,
     pub alias: String,
     pub ip: String,
     pub tx: mpsc::Sender<OutboundFrame>,
@@ -255,7 +253,6 @@ impl AppState {
         let _ = self
             .input_cmd_tx
             .send(InputCommand::GrabAndForward {
-                target_device_id: target_id,
                 tx: conn.tx.clone(),
             })
             .await;
