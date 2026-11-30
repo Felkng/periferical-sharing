@@ -33,7 +33,6 @@ make update
 
 ## Como usar
 
-1. Abra o **Periferical Sharing** nos dois computadores (pelo `walker` ou terminal: `periferical-sharing`).
-2. Na aba **Rede Local**, clique em **Parear** no computador encontrado e clique em **Aceitar e Salvar** no outro.
-3. Pronto! Você já pode fechar o aplicativo nos dois computadores. A conexão ficará salva e ativa em segundo plano.
-4. Pressione **`Super + Ctrl + P`** para alternar teclado e mouse para o notebook, e **`Super + Ctrl + P`** novamente para retornar ao PC.
+1. Na aba **Rede Local**, clique em **Parear** no computador encontrado e clique em **Aceitar e Salvar** no outro.
+2. Pronto! Você já pode fechar o aplicativo nos dois computadores. A conexão ficará salva e ativa em segundo plano.
+3. Pressione **`Super + Ctrl + P`** para alternar perifericos para o computador conectado, e **`Super + Ctrl + P`** novamente para retornar ao computador inicial.
