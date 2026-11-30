@@ -35,6 +35,14 @@ pub fn default_data_dir() -> std::path::PathBuf {
     }
     #[cfg(not(target_os = "macos"))]
     {
+        if unsafe { libc::geteuid() } != 0 {
+            if let Some(home) = std::env::var_os("HOME") {
+                return std::path::PathBuf::from(home)
+                    .join(".local")
+                    .join("share")
+                    .join("periferical-sharing");
+            }
+        }
         std::path::PathBuf::from(DEFAULT_DATA_DIR)
     }
 }
@@ -43,5 +51,19 @@ pub fn default_socket_path() -> std::path::PathBuf {
     if let Ok(sock) = std::env::var("PERIFERICAL_SHARING_SOCKET") {
         return std::path::PathBuf::from(sock);
     }
-    std::path::PathBuf::from(DEFAULT_SOCKET_PATH)
+    #[cfg(target_os = "macos")]
+    {
+        std::path::PathBuf::from(DEFAULT_SOCKET_PATH)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        if unsafe { libc::geteuid() } != 0 {
+            let root_sock = std::path::Path::new(DEFAULT_SOCKET_PATH);
+            if root_sock.exists() {
+                return root_sock.to_path_buf();
+            }
+            return std::path::PathBuf::from("/tmp/periferical-sharing.sock");
+        }
+        std::path::PathBuf::from(DEFAULT_SOCKET_PATH)
+    }
 }
