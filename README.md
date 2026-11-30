@@ -29,17 +29,18 @@ Compatível com compartilhamento bidirecional:
 Você pode instalar com o Homebrew diretamente a partir do repositório:
 
 ```bash
-# Instalar a partir da fórmula local do repositório
-brew install --build-from-source ./Formula/periferical-sharing.rb
-
-# Ou via make
+# Método 1 (Automático via make):
 make brew-install
+
+# Método 2 (Direto com Homebrew):
+brew install "$PWD/Formula/periferical-sharing.rb"
 ```
 
-Se o repositório estiver publicado no GitHub, você também pode usar:
+Se preferir registrar o repositório como um Tap local do Homebrew:
 ```bash
-brew tap felkng/periferical-sharing https://github.com/felkng/periferical-sharing
-brew install periferical-sharing
+brew tap-new local/periferical-sharing
+cp Formula/periferical-sharing.rb "$(brew --repository local/periferical-sharing)/Formula/"
+brew install local/periferical-sharing/periferical-sharing
 ```
 
 ### Iniciar o serviço em segundo plano no macOS

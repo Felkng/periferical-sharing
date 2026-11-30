@@ -13,7 +13,9 @@ macos-deps:
 	brew install rust node pnpm
 
 brew-install:
-	brew install --build-from-source ./Formula/periferical-sharing.rb
+	brew tap-new local/periferical-sharing 2>/dev/null || true
+	cp Formula/periferical-sharing.rb "$$(brew --repository local/periferical-sharing)/Formula/"
+	brew install local/periferical-sharing/periferical-sharing
 	brew services start periferical-sharing
 
 macos-build:
