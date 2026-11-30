@@ -76,6 +76,7 @@ pub enum NetMessage {
     },
     ControlAcquire,
     ControlRelease,
+    RequestRelease,
     Ping {
         ts: i64,
     },

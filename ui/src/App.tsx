@@ -363,9 +363,10 @@ export default function App() {
                         Voltar de {status.active_remote_target_alias}
                       </button>
                     ) : status.receiving_from_alias ? (
-                      <div className="receiving-pill">
-                        Recebendo de {status.receiving_from_alias}
-                      </div>
+                      <button className="btn danger" onClick={() => handleToggle()}>
+                        <ArrowLeftRight size={16} />
+                        Devolver para {status.receiving_from_alias}
+                      </button>
                     ) : (
                       <div className="local-pill">Controle Local</div>
                     )}
@@ -498,11 +499,19 @@ export default function App() {
                         <div className="device-actions">
                           {item.connected && (
                             <button
-                              className="btn primary"
+                              className={`btn ${
+                                status.active_remote_target_id === item.peer.device_id ||
+                                status.receiving_from_alias === item.peer.alias
+                                  ? "danger"
+                                  : "primary"
+                              }`}
                               onClick={() => handleToggle(item.peer.device_id)}
                             >
                               <ArrowLeftRight size={15} />
-                              Alternar
+                              {status.active_remote_target_id === item.peer.device_id ||
+                              status.receiving_from_alias === item.peer.alias
+                                ? "Devolver"
+                                : "Alternar"}
                             </button>
                           )}
                           {!item.is_default_target && (

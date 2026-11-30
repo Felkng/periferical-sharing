@@ -520,13 +520,19 @@ where
                 NetMessage::ControlAcquire => {
                     receiving_active = true;
                     *state.receiving_from.write().await = Some(alias.clone());
+                    *state.receiving_from_id.write().await = Some(device_id.clone());
                     state.emit_state_changed().await;
                 }
                 NetMessage::ControlRelease => {
                     receiving_active = false;
                     virtual_out.release_all_modifiers();
                     *state.receiving_from.write().await = None;
+                    *state.receiving_from_id.write().await = None;
                     state.emit_state_changed().await;
+                }
+                NetMessage::RequestRelease => {
+                    info!("Peer {} requested peripheral control release", alias);
+                    state.release_control().await;
                 }
                 NetMessage::Ping { ts } => {
                     let _ = tx.send(OutboundFrame::Json(NetMessage::Pong { ts })).await;
@@ -549,6 +555,7 @@ where
     if receiving_active {
         virtual_out.release_all_modifiers();
         *state.receiving_from.write().await = None;
+        *state.receiving_from_id.write().await = None;
     }
     state.handle_peer_disconnected(&device_id).await;
     Ok(())

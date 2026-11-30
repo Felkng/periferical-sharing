@@ -63,6 +63,7 @@ pub struct AppState {
     pub input_devices: RwLock<Vec<InputDeviceInfo>>,
     pub active_remote_target: RwLock<Option<String>>,
     pub receiving_from: RwLock<Option<String>>,
+    pub receiving_from_id: RwLock<Option<String>>,
     pub events_tx: broadcast::Sender<DaemonEvent>,
     pub refresh_discovery_tx: broadcast::Sender<()>,
     pub input_cmd_tx: mpsc::Sender<InputCommand>,
@@ -89,6 +90,7 @@ impl AppState {
             input_devices: RwLock::new(Vec::new()),
             active_remote_target: RwLock::new(None),
             receiving_from: RwLock::new(None),
+            receiving_from_id: RwLock::new(None),
             events_tx,
             refresh_discovery_tx,
             input_cmd_tx,
@@ -233,6 +235,18 @@ impl AppState {
         if current.is_some() {
             self.release_control().await;
             return Ok("Controle retornado para este computador".to_string());
+        }
+
+        // If this machine is currently receiving peripherals from another machine,
+        // ask that remote sender to release control back to itself.
+        if let Some(sender_id) = self.receiving_from_id.read().await.clone() {
+            if let Some(conn) = self.connections.read().await.get(&sender_id).cloned() {
+                let _ = conn
+                    .tx
+                    .send(OutboundFrame::Json(NetMessage::RequestRelease))
+                    .await;
+                return Ok(format!("Controle devolvido para {}", conn.alias));
+            }
         }
 
         let target_id = if let Some(id) = explicit_target {
