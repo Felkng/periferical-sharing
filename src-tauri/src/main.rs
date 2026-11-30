@@ -1,8 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use common::config::{PeripheralsConfig, ShortcutConfig};
+use common::default_socket_path;
 use common::ipc::{DaemonEvent, DaemonStatus, IpcRequest, IpcResponse};
-use common::DEFAULT_SOCKET_PATH;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::process::Command;
@@ -12,18 +12,23 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 
 fn socket_path() -> PathBuf {
-    std::env::var("PERIFERICAL_SHARING_SOCKET")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(DEFAULT_SOCKET_PATH))
+    default_socket_path()
 }
 
 async fn ipc_call(req: &IpcRequest) -> Result<IpcResponse, String> {
     let path = socket_path();
     let mut stream = UnixStream::connect(&path).await.map_err(|_| {
-        format!(
-            "Daemon periferical-sharingd offline ({}). Execute: sudo systemctl start periferical-sharingd",
-            path.display()
-        )
+        if cfg!(target_os = "macos") {
+            format!(
+                "Daemon periferical-sharingd offline ({}). Execute: brew services start periferical-sharing",
+                path.display()
+            )
+        } else {
+            format!(
+                "Daemon periferical-sharingd offline ({}). Execute: sudo systemctl start periferical-sharingd",
+                path.display()
+            )
+        }
     })?;
     let mut line = serde_json::to_string(req).map_err(|e| e.to_string())?;
     line.push('\n');
@@ -115,92 +120,106 @@ struct AudioDeviceInfo {
 }
 
 fn sync_pipewire_audio_sharing(peripherals: &PeripheralsConfig) {
-    let Ok(out) = Command::new("pactl").args(["list", "short", "modules"]).output() else {
-        return;
-    };
-    let modules_txt = String::from_utf8_lossy(&out.stdout);
-    let existing_ids: Vec<String> = modules_txt
-        .lines()
-        .filter(|l| l.contains("module-native-protocol-tcp"))
-        .filter_map(|l| l.split_whitespace().next().map(|s| s.to_string()))
-        .collect();
+    #[cfg(target_os = "linux")]
+    {
+        let Ok(out) = Command::new("pactl").args(["list", "short", "modules"]).output() else {
+            return;
+        };
+        let modules_txt = String::from_utf8_lossy(&out.stdout);
+        let existing_ids: Vec<String> = modules_txt
+            .lines()
+            .filter(|l| l.contains("module-native-protocol-tcp"))
+            .filter_map(|l| l.split_whitespace().next().map(|s| s.to_string()))
+            .collect();
 
-    if peripherals.share_audio {
-        if existing_ids.is_empty() {
-            let _ = Command::new("pactl")
-                .args([
-                    "load-module",
-                    "module-native-protocol-tcp",
-                    "port=4713",
-                    "auth-ip-acl=127.0.0.1;192.168.0.0/16;10.0.0.0/8",
-                ])
-                .output();
+        if peripherals.share_audio {
+            if existing_ids.is_empty() {
+                let _ = Command::new("pactl")
+                    .args([
+                        "load-module",
+                        "module-native-protocol-tcp",
+                        "port=4713",
+                        "auth-ip-acl=127.0.0.1;192.168.0.0/16;10.0.0.0/8",
+                    ])
+                    .output();
+            }
+            if let Some(ref sink) = peripherals.preferred_audio_sink {
+                let _ = Command::new("pactl")
+                    .args(["set-default-sink", sink])
+                    .output();
+            }
+        } else {
+            for id in existing_ids {
+                let _ = Command::new("pactl").args(["unload-module", &id]).output();
+            }
         }
-        if let Some(ref sink) = peripherals.preferred_audio_sink {
-            let _ = Command::new("pactl")
-                .args(["set-default-sink", sink])
-                .output();
-        }
-    } else {
-        for id in existing_ids {
-            let _ = Command::new("pactl").args(["unload-module", &id]).output();
-        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = peripherals;
     }
 }
 
 #[tauri::command]
 async fn list_audio_devices() -> Result<Vec<AudioDeviceInfo>, String> {
-    let default_sink = Command::new("pactl")
-        .args(["get-default-sink"])
-        .output()
-        .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
-    let default_source = Command::new("pactl")
-        .args(["get-default-source"])
-        .output()
-        .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
-
-    let mut devices = Vec::new();
-
-    for (cmd_kind, kind_label, def_name) in [
-        ("sinks", "output", &default_sink),
-        ("sources", "input", &default_source),
-    ] {
-        if let Ok(out) = Command::new("pactl")
-            .args(["-f", "json", "list", cmd_kind])
+    #[cfg(target_os = "linux")]
+    {
+        let default_sink = Command::new("pactl")
+            .args(["get-default-sink"])
             .output()
-        {
-            if let Ok(arr) = serde_json::from_slice::<Vec<serde_json::Value>>(&out.stdout) {
-                for item in arr {
-                    let name = item
-                        .get("name")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or_default()
-                        .to_string();
-                    if name.is_empty() || name.ends_with(".monitor") {
-                        continue;
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        let default_source = Command::new("pactl")
+            .args(["get-default-source"])
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+
+        let mut devices = Vec::new();
+
+        for (cmd_kind, kind_label, def_name) in [
+            ("sinks", "output", &default_sink),
+            ("sources", "input", &default_source),
+        ] {
+            if let Ok(out) = Command::new("pactl")
+                .args(["-f", "json", "list", cmd_kind])
+                .output()
+            {
+                if let Ok(arr) = serde_json::from_slice::<Vec<serde_json::Value>>(&out.stdout) {
+                    for item in arr {
+                        let name = item
+                            .get("name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or_default()
+                            .to_string();
+                        if name.is_empty() || name.ends_with(".monitor") {
+                            continue;
+                        }
+                        let description = item
+                            .get("description")
+                            .and_then(|v| v.as_str())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or(&name)
+                            .to_string();
+                        devices.push(AudioDeviceInfo {
+                            is_default: &name == def_name,
+                            name,
+                            description,
+                            kind: kind_label.to_string(),
+                        });
                     }
-                    let description = item
-                        .get("description")
-                        .and_then(|v| v.as_str())
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or(&name)
-                        .to_string();
-                    devices.push(AudioDeviceInfo {
-                        is_default: &name == def_name,
-                        name,
-                        description,
-                        kind: kind_label.to_string(),
-                    });
                 }
             }
         }
-    }
 
-    Ok(devices)
+        Ok(devices)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        Ok(Vec::new())
+    }
 }
 
 #[tauri::command]
@@ -257,9 +276,12 @@ fn spawn_event_bridge(app: AppHandle) {
 }
 
 fn main() {
-    // Workaround for Wayland/Hyprland WebKitGTK DMA-BUF blank screen issues on some GPUs
-    if std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").is_err() {
-        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    #[cfg(target_os = "linux")]
+    {
+        // Workaround for Wayland/Hyprland WebKitGTK DMA-BUF blank screen issues on some GPUs
+        if std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").is_err() {
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        }
     }
 
     tauri::Builder::default()

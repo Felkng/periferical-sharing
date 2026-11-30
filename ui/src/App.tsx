@@ -117,7 +117,7 @@ export default function App() {
 
     const unlistenOffline = listen("daemon-offline", () => {
       setOfflineMsg(
-        "Daemon periferical-sharingd offline. Execute: sudo systemctl start periferical-sharingd"
+        "Daemon periferical-sharingd offline. Inicie o serviço com: brew services start periferical-sharing (macOS) ou sudo systemctl start periferical-sharingd (Linux)"
       );
     });
 
