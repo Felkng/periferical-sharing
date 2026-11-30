@@ -34,6 +34,16 @@ enum Commands {
     Release,
     /// Solicita pareamento com um device_id descoberto na rede
     Pair { device_id: String },
+    /// Aceita uma solicitação de pareamento recebida
+    Accept {
+        /// request_id ou device_id da solicitação. Se omitido, aceita a primeira solicitação pendente.
+        id: Option<String>,
+    },
+    /// Recusa uma solicitação de pareamento recebida
+    Reject {
+        /// request_id ou device_id da solicitação. Se omitido, recusa a primeira solicitação pendente.
+        id: Option<String>,
+    },
     /// Remove um dispositivo da lista de pareados
     Unpair { device_id: String },
     /// Escuta eventos do daemon e exibe notificações nativas (notify-send / swaync)
@@ -87,6 +97,15 @@ async fn main() -> Result<()> {
                                 d.alias, d.short_fingerprint, d.ip, d.device_id
                             );
                         }
+                        if !st.pending_requests.is_empty() {
+                            println!("\nSolicitações de pareamento pendentes ({}):", st.pending_requests.len());
+                            for req in &st.pending_requests {
+                                println!(
+                                    "  * {} [{}] ({}) id={}\n    -> Aceitar: periferical-sharing-ctl accept {}\n    -> Recusar: periferical-sharing-ctl reject {}",
+                                    req.alias, req.short_fingerprint, req.ip, req.device_id, req.request_id, req.request_id
+                                );
+                            }
+                        }
                     }
                     Ok(())
                 }
@@ -112,9 +131,70 @@ async fn main() -> Result<()> {
             let resp = send_request(&cli.socket, &IpcRequest::Pair { device_id }).await?;
             print_simple(resp)
         }
+        Commands::Accept { id } => {
+            let req_id = resolve_pending_request_id(&cli.socket, id).await?;
+            let resp = send_request(
+                &cli.socket,
+                &IpcRequest::RespondPair {
+                    request_id: req_id,
+                    accept: true,
+                },
+            )
+            .await?;
+            print_simple(resp)
+        }
+        Commands::Reject { id } => {
+            let req_id = resolve_pending_request_id(&cli.socket, id).await?;
+            let resp = send_request(
+                &cli.socket,
+                &IpcRequest::RespondPair {
+                    request_id: req_id,
+                    accept: false,
+                },
+            )
+            .await?;
+            print_simple(resp)
+        }
         Commands::Unpair { device_id } => {
             let resp = send_request(&cli.socket, &IpcRequest::Unpair { device_id }).await?;
             print_simple(resp)
+        }
+    }
+}
+
+async fn resolve_pending_request_id(socket: &PathBuf, id: Option<String>) -> Result<String> {
+    let resp = send_request(socket, &IpcRequest::GetStatus).await?;
+    let status = match resp {
+        IpcResponse::Ok { data: Some(st), .. } => st,
+        IpcResponse::Error { message } => return Err(anyhow!(message)),
+        _ => return Err(anyhow!("Não foi possível obter status do daemon")),
+    };
+
+    if let Some(target) = id {
+        if let Some(found) = status
+            .pending_requests
+            .iter()
+            .find(|r| r.request_id == target || r.device_id == target)
+        {
+            return Ok(found.request_id.clone());
+        }
+        return Ok(target);
+    }
+
+    match status.pending_requests.len() {
+        0 => Err(anyhow!("Nenhum pedido de pareamento pendente no momento.")),
+        1 => Ok(status.pending_requests[0].request_id.clone()),
+        _ => {
+            let list = status
+                .pending_requests
+                .iter()
+                .map(|r| format!("  - {} [{}] id={} (req={})", r.alias, r.short_fingerprint, r.device_id, r.request_id))
+                .collect::<Vec<_>>()
+                .join("\n");
+            Err(anyhow!(
+                "Existem múltiplos pedidos de pareamento pendentes. Especifique o ID:\n{}",
+                list
+            ))
         }
     }
 }
