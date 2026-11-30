@@ -97,15 +97,13 @@ make update
 ## Como usar
 
 1. Inicie o daemon nos computadores que deseja conectar (`brew services start periferical-sharing` no macOS ou `sudo systemctl start periferical-sharingd` no Linux).
-2. Abra a interface do **Periferical Sharing** ou use o CLI `periferical-sharing-ctl`:
+2. Na aba **Rede Local**, clique em **Parear** no computador encontrado e clique em **Aceitar e Salvar** no outro. Sem a interface (por exemplo, no macOS instalado pelo Homebrew), use o CLI:
    ```bash
-   periferical-sharing-ctl status
+   periferical-sharing-ctl status                 # lista os computadores descobertos e o device_id
+   periferical-sharing-ctl pair <device_id>       # no computador que pede o pareamento
+   periferical-sharing-ctl accept                 # no computador que recebe o pedido
    ```
-3. Para parear com um computador descoberto na rede:
-   ```bash
-   periferical-sharing-ctl pair <device_id>
-   ```
-4. Pressione o atalho:
+3. Pronto! Você já pode fechar o aplicativo nos dois computadores. A conexão ficará salva e ativa em segundo plano.
+4. Pressione o atalho para alternar os periféricos para o computador conectado, e o mesmo atalho novamente para retornar ao computador inicial:
    * No Linux: **`Super + Ctrl + P`**
    * No macOS: **`Cmd + Ctrl + P`**
-   para transferir o controle de teclado e mouse para o outro computador, e o mesmo atalho para retornar!

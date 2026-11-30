@@ -277,7 +277,14 @@ impl AppState {
             .cloned()
             .ok_or_else(|| anyhow!("Dispositivo alvo não está conectado"))?;
 
-        let _ = conn.tx.send(OutboundFrame::Json(NetMessage::ControlAcquire)).await;
+        let share_audio = self.config.read().await.peripherals.share_audio;
+        let _ = conn
+            .tx
+            .send(OutboundFrame::Json(NetMessage::ControlAcquire {
+                share_audio,
+                audio_port: 4713,
+            }))
+            .await;
         *self.active_remote_target.write().await = Some(target_id.clone());
         let _ = self
             .input_cmd_tx

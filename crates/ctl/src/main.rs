@@ -227,7 +227,16 @@ async fn send_request(socket: &PathBuf, req: &IpcRequest) -> Result<IpcResponse>
     Ok(resp)
 }
 
+const REMOTE_AUDIO_SINK_NAME: &str = "periferical_sharing_remote";
+
+#[derive(Default)]
+struct AudioBridgeState {
+    prev_default_sink: Option<String>,
+    tunnel_module_id: Option<String>,
+}
+
 async fn watch_notify(socket: &PathBuf) -> Result<()> {
+    let mut audio_state = AudioBridgeState::default();
     loop {
         match UnixStream::connect(socket).await {
             Ok(mut stream) => {
@@ -242,7 +251,7 @@ async fn watch_notify(socket: &PathBuf) -> Result<()> {
                             Ok(0) | Err(_) => break,
                             Ok(_) => {
                                 if let Ok(ev) = serde_json::from_str::<DaemonEvent>(&line) {
-                                    handle_event_notify(ev);
+                                    handle_event_notify(ev, &mut audio_state).await;
                                 }
                             }
                         }
@@ -255,7 +264,7 @@ async fn watch_notify(socket: &PathBuf) -> Result<()> {
     }
 }
 
-fn handle_event_notify(ev: DaemonEvent) {
+async fn handle_event_notify(ev: DaemonEvent, audio: &mut AudioBridgeState) {
     match ev {
         DaemonEvent::ControlSwitched {
             remote: true,
@@ -275,6 +284,28 @@ fn handle_event_notify(ev: DaemonEvent) {
                 "Teclado e mouse retornaram para este computador",
             );
         }
+        DaemonEvent::RemoteAudioChanged {
+            active: true,
+            server_ip: Some(ip),
+            port,
+            alias,
+        } => {
+            enable_remote_audio_tunnel(audio, &ip, port).await;
+            let host = alias.unwrap_or(ip);
+            send_notification(
+                "low",
+                "Áudio Compartilhado",
+                &format!("Saída de áudio redirecionada para {}", host),
+            );
+        }
+        DaemonEvent::RemoteAudioChanged { active: false, .. }
+        | DaemonEvent::RemoteAudioChanged {
+            active: true,
+            server_ip: None,
+            ..
+        } => {
+            disable_remote_audio_tunnel(audio);
+        }
         DaemonEvent::PairRequestReceived { request } => {
             send_notification(
                 "critical",
@@ -293,7 +324,139 @@ fn handle_event_notify(ev: DaemonEvent) {
             };
             send_notification("normal", "Periferical Sharing", &body);
         }
-        DaemonEvent::StateChanged { .. } => {}
+        DaemonEvent::StateChanged { status } => {
+            sync_local_tcp_audio_server(&status.peripherals);
+        }
+    }
+}
+
+fn sync_local_tcp_audio_server(peripherals: &common::config::PeripheralsConfig) {
+    let Ok(out) = Command::new("pactl")
+        .args(["list", "short", "modules"])
+        .output()
+    else {
+        return;
+    };
+    let modules_txt = String::from_utf8_lossy(&out.stdout);
+    let tcp_lines: Vec<&str> = modules_txt
+        .lines()
+        .filter(|l| l.contains("module-native-protocol-tcp"))
+        .collect();
+
+    if peripherals.share_audio {
+        let already_ok = tcp_lines
+            .iter()
+            .any(|l| l.contains("port=4713") && l.contains("auth-anonymous=1"));
+        if !already_ok {
+            for line in &tcp_lines {
+                if let Some(id) = line.split_whitespace().next() {
+                    let _ = Command::new("pactl").args(["unload-module", id]).output();
+                }
+            }
+            let _ = Command::new("pactl")
+                .args([
+                    "load-module",
+                    "module-native-protocol-tcp",
+                    "port=4713",
+                    "auth-anonymous=1",
+                    "auth-ip-acl=127.0.0.1;192.168.0.0/16;10.0.0.0/8",
+                ])
+                .output();
+        }
+        if let Some(ref sink) = peripherals.preferred_audio_sink {
+            let _ = Command::new("pactl")
+                .args(["set-default-sink", sink])
+                .output();
+        }
+    } else {
+        for line in &tcp_lines {
+            if let Some(id) = line.split_whitespace().next() {
+                let _ = Command::new("pactl").args(["unload-module", id]).output();
+            }
+        }
+    }
+}
+
+async fn enable_remote_audio_tunnel(audio: &mut AudioBridgeState, server_ip: &str, port: u16) {
+    // Save current local default sink if not already our remote tunnel
+    if audio.prev_default_sink.is_none() {
+        if let Ok(out) = Command::new("pactl").args(["get-default-sink"]).output() {
+            let current = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if !current.is_empty() && current != REMOTE_AUDIO_SINK_NAME {
+                audio.prev_default_sink = Some(current);
+            }
+        }
+    }
+
+    // Remove any existing tunnel module first
+    unload_existing_tunnels();
+
+    let server_arg = format!("server=tcp:{}:{}", server_ip, port);
+    let sink_arg = format!("sink_name={}", REMOTE_AUDIO_SINK_NAME);
+    if let Ok(out) = Command::new("pactl")
+        .args([
+            "load-module",
+            "module-tunnel-sink",
+            &server_arg,
+            &sink_arg,
+            "sink_properties=device.description=Periferical_Sharing_Audio",
+        ])
+        .output()
+    {
+        let mod_id = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if !mod_id.is_empty() && mod_id.chars().all(|c| c.is_ascii_digit()) {
+            audio.tunnel_module_id = Some(mod_id);
+        }
+    }
+
+    // Give PipeWire a moment to expose the new tunnel sink, then route all streams to it
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    let _ = Command::new("pactl")
+        .args(["set-default-sink", REMOTE_AUDIO_SINK_NAME])
+        .output();
+    move_all_sink_inputs(REMOTE_AUDIO_SINK_NAME);
+}
+
+fn disable_remote_audio_tunnel(audio: &mut AudioBridgeState) {
+    if let Some(prev) = audio.prev_default_sink.take() {
+        let _ = Command::new("pactl")
+            .args(["set-default-sink", &prev])
+            .output();
+        move_all_sink_inputs(&prev);
+    }
+    if let Some(id) = audio.tunnel_module_id.take() {
+        let _ = Command::new("pactl").args(["unload-module", &id]).output();
+    }
+    unload_existing_tunnels();
+}
+
+fn unload_existing_tunnels() {
+    if let Ok(out) = Command::new("pactl")
+        .args(["list", "short", "modules"])
+        .output()
+    {
+        for line in String::from_utf8_lossy(&out.stdout).lines() {
+            if line.contains("module-tunnel-sink") && line.contains(REMOTE_AUDIO_SINK_NAME) {
+                if let Some(id) = line.split_whitespace().next() {
+                    let _ = Command::new("pactl").args(["unload-module", id]).output();
+                }
+            }
+        }
+    }
+}
+
+fn move_all_sink_inputs(target_sink: &str) {
+    if let Ok(out) = Command::new("pactl")
+        .args(["list", "short", "sink-inputs"])
+        .output()
+    {
+        for line in String::from_utf8_lossy(&out.stdout).lines() {
+            if let Some(id) = line.split_whitespace().next() {
+                let _ = Command::new("pactl")
+                    .args(["move-sink-input", id, target_sink])
+                    .output();
+            }
+        }
     }
 }
 

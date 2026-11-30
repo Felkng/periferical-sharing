@@ -74,7 +74,12 @@ pub enum NetMessage {
     AuthRejected {
         reason: String,
     },
-    ControlAcquire,
+    ControlAcquire {
+        #[serde(default)]
+        share_audio: bool,
+        #[serde(default)]
+        audio_port: u16,
+    },
     ControlRelease,
     RequestRelease,
     Ping {
