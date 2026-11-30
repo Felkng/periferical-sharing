@@ -1,0 +1,15 @@
+[package]
+name = "periferical-sharing-ctl"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "periferical-sharing-ctl"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+common.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
