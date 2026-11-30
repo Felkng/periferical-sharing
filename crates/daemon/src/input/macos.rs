@@ -123,6 +123,8 @@ extern "C" {
     fn CFRelease(cf: *mut c_void);
     fn AXIsProcessTrusted() -> bool;
 
+    fn CGAssociateMouseAndMouseCursorPosition(connected: u32) -> i32;
+    fn CGWarpMouseCursorPosition(new_position: CGPoint) -> i32;
     fn CFStringCreateWithCString(
         alloc: *mut c_void,
         c_str: *const std::os::raw::c_char,
@@ -140,6 +142,36 @@ extern "C" {
 }
 
 const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
+
+fn current_cursor_location() -> Option<CGPoint> {
+    unsafe {
+        let ev = CGEventCreate(null_mut());
+        if ev.is_null() {
+            return None;
+        }
+        let loc = CGEventGetLocation(ev);
+        CFRelease(ev as *mut c_void);
+        Some(loc)
+    }
+}
+
+/// Keeps the local cursor still while the mouse drives a remote peer.
+/// macOS moves the cursor before the event tap runs, so swallowing the
+/// move events alone does not stop it.
+fn park_cursor() -> Option<CGPoint> {
+    let parked = current_cursor_location();
+    unsafe { CGAssociateMouseAndMouseCursorPosition(0) };
+    parked
+}
+
+fn unpark_cursor(parked: Option<CGPoint>) {
+    unsafe {
+        if let Some(pos) = parked {
+            CGWarpMouseCursorPosition(pos);
+        }
+        CGAssociateMouseAndMouseCursorPosition(1);
+    }
+}
 
 /// Reads the "natural scrolling" preference, which macOS applies to scroll
 /// deltas before they reach the event tap. The key is absent until the user
@@ -303,6 +335,7 @@ struct SharedGrabState {
     state: Arc<AppState>,
     runtime: tokio::runtime::Handle,
     natural_scrolling: bool,
+    parked_cursor: Option<CGPoint>,
     tap_port: Option<CFMachPortRef>,
 }
 
@@ -398,6 +431,9 @@ extern "C" fn event_tap_callback(
             | kCGEventRightMouseDragged
             | kCGEventOtherMouseDragged => {
                 if shared.peripherals.share_mouse {
+                    if let Some(pos) = shared.parked_cursor {
+                        unsafe { CGWarpMouseCursorPosition(pos) };
+                    }
                     let dx = unsafe { CGEventGetIntegerValueField(event, kCGMouseEventDeltaX) } as i32;
                     let dy = unsafe { CGEventGetIntegerValueField(event, kCGMouseEventDeltaY) } as i32;
                     if dx != 0 {
@@ -532,6 +568,7 @@ pub async fn run_input_manager(
         state: state.clone(),
         runtime: tokio::runtime::Handle::current(),
         natural_scrolling: natural_scrolling_enabled(),
+        parked_cursor: None,
         tap_port: None,
     }));
 
@@ -593,6 +630,9 @@ pub async fn run_input_manager(
                     let mut guard = shared.lock().unwrap();
                     guard.remote_tx = Some(tx.clone());
                     guard.natural_scrolling = natural_scrolling_enabled();
+                    if guard.peripherals.share_mouse && guard.parked_cursor.is_none() {
+                        guard.parked_cursor = park_cursor();
+                    }
                     guard.matcher.pressed_codes()
                 };
                 for code in held_keys {
@@ -607,6 +647,9 @@ pub async fn run_input_manager(
             InputCommand::Release => {
                 let prev_tx = {
                     let mut guard = shared.lock().unwrap();
+                    if let Some(pos) = guard.parked_cursor.take() {
+                        unpark_cursor(Some(pos));
+                    }
                     guard.remote_tx.take()
                 };
                 if let Some(tx) = prev_tx {
