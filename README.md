@@ -1,6 +1,6 @@
 # Periferical Sharing
 
-Aplicação desktop Linux para compartilhar teclado e mouse entre computadores **Arch Linux** na mesma rede Wi-Fi/LAN, inspirada no **LocalSend**.
+Aplicação desktop Linux para compartilhar teclado e mouse entre computadores **Arch Linux** na mesma rede Wi-Fi/LAN.
 
 ## Recursos
 
