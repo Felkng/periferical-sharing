@@ -1,8 +1,8 @@
 class PerifericalSharing < Formula
   desc "Compartilhamento de teclado e mouse na rede local (estilo LocalSend)"
-  homepage "https://github.com/MarcosMMarques/periferical-sharing"
-  url "https://github.com/MarcosMMarques/periferical-sharing.git", branch: "macos-support"
-  head "https://github.com/MarcosMMarques/periferical-sharing.git", branch: "macos-support"
+  homepage "https://github.com/felkng/periferical-sharing"
+  url "https://github.com/felkng/periferical-sharing.git", branch: "main"
+  head "https://github.com/felkng/periferical-sharing.git", branch: "main"
   license "MIT"
 
   depends_on "rust" => :build
