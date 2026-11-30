@@ -1,11 +1,37 @@
 LAN_SUBNET ?= 192.168.1.0/24
+PREFIX ?= /usr/local
 
-.PHONY: all deps ui test build release dev package install update enable-services ufw clean
+.PHONY: all deps ui test build release dev package install update enable-services ufw clean \
+        macos-deps macos-build macos-install macos-services brew-install
 
 all: build
 
 deps:
 	sudo pacman -S --needed rust patchelf pnpm nodejs webkit2gtk-4.1 libevdev libnotify
+
+macos-deps:
+	brew install rust node pnpm
+
+brew-install:
+	brew install --build-from-source ./Formula/periferical-sharing.rb
+	brew services start periferical-sharing
+
+macos-build:
+	cargo build --release -p periferical-sharingd -p periferical-sharing-ctl
+
+macos-install: macos-build
+	install -d "$(PREFIX)/bin"
+	install -m 755 target/release/periferical-sharingd "$(PREFIX)/bin/"
+	install -m 755 target/release/periferical-sharing-ctl "$(PREFIX)/bin/"
+	install -d "$(HOME)/Library/LaunchAgents"
+	install -m 644 packaging/com.felkng.periferical-sharingd.plist "$(HOME)/Library/LaunchAgents/"
+	launchctl load -w "$(HOME)/Library/LaunchAgents/com.felkng.periferical-sharingd.plist" 2>/dev/null || true
+	@echo "Instalação concluída no macOS!"
+	@echo "Lembre-se de conceder permissão de Acessibilidade ao periferical-sharingd em:"
+	@echo "  Ajustes do Sistema -> Privacidade e Segurança -> Acessibilidade"
+
+macos-services:
+	launchctl load -w "$(HOME)/Library/LaunchAgents/com.felkng.periferical-sharingd.plist"
 
 ui:
 	pnpm --dir ui install --frozen-lockfile || pnpm --dir ui install
