@@ -265,6 +265,7 @@ struct SharedGrabState {
     matcher: ShortcutMatcher,
     peripherals: PeripheralsConfig,
     state: Arc<AppState>,
+    runtime: tokio::runtime::Handle,
     tap_port: Option<CFMachPortRef>,
 }
 
@@ -332,7 +333,7 @@ extern "C" fn event_tap_callback(
         if let Some(code) = evdev_code {
             if shared.matcher.on_key(code, val) {
                 let st = shared.state.clone();
-                tokio::spawn(async move {
+                shared.runtime.spawn(async move {
                     if let Err(e) = st.toggle_control(None).await {
                         warn!("macOS Shortcut toggle failed: {}", e);
                     }
@@ -487,6 +488,7 @@ pub async fn run_input_manager(
         matcher: ShortcutMatcher::new(&initial_shortcut),
         peripherals: initial_peripherals,
         state: state.clone(),
+        runtime: tokio::runtime::Handle::current(),
         tap_port: None,
     }));
 
