@@ -107,3 +107,10 @@ make update
 4. Pressione o atalho para alternar os periféricos para o computador conectado, e o mesmo atalho novamente para retornar ao computador inicial:
    * No Linux: **`Super + Ctrl + P`**
    * No macOS: **`Cmd + Ctrl + P`**
+  
+
+
+https://github.com/user-attachments/assets/2d45ea68-37a2-42cb-a323-3e205dd32f5b
+
+
+
