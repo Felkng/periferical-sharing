@@ -1,6 +1,6 @@
 # Peripherical Sharing
 
-Aplicação para compartilhar teclado e mouse entre computadores (**Linux** e **macOS**) na mesma rede Wi-Fi/LAN, inspirada no **LocalSend**.
+Aplicação para compartilhar teclado e mouse entre computadores (**Linux** e **macOS**) na mesma rede Wi-Fi/LAN.
 
 Compatível com compartilhamento bidirecional:
 * **Linux ⇄ Linux** (Arch, Ubuntu, Fedora, etc.)
@@ -72,7 +72,7 @@ No macOS, para permitir que o daemon capture atalhos globais e intercepte/sintet
 
 ---
 
-## Instalação no Arch Linux (PC e Notebook)
+## Instalação no Arch Linux
 
 Um único comando instala as dependências ausentes, compila e instala o pacote, ativa os serviços em segundo plano no boot e libera as portas locais no `ufw` (caso instalado):
 
