@@ -20,7 +20,7 @@ async fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "periferical_sharingd=info".into()),
+                .unwrap_or_else(|_| "peripherical_sharingd=info".into()),
         )
         .init();
 
@@ -34,7 +34,7 @@ async fn main() -> Result<()> {
     let identity = tls::load_or_create_identity(&data_dir, &config.device_id)?;
 
     info!(
-        "Starting periferical-sharingd alias='{}' id={} fingerprint={}",
+        "Starting peripherical-sharingd alias='{}' id={} fingerprint={}",
         config.alias,
         config.device_id,
         common::protocol::short_fingerprint(&identity.fingerprint)
@@ -89,7 +89,7 @@ async fn main() -> Result<()> {
 
     // Wait for SIGINT / SIGTERM and always release grabbed devices cleanly
     tokio::signal::ctrl_c().await?;
-    info!("Shutting down periferical-sharingd, releasing peripherals...");
+    info!("Shutting down peripherical-sharingd, releasing peripherals...");
     state.release_control().await;
     let _ = std::fs::remove_file(&socket_path);
     Ok(())

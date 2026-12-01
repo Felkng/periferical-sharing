@@ -1,0 +1,17 @@
+[Unit]
+Description=Peripherical Sharing Background Daemon (LAN KVM)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/peripherical-sharingd
+Restart=always
+RestartSec=2
+Environment=RUST_LOG=peripherical_sharingd=info
+StateDirectory=peripherical-sharing
+RuntimeDirectory=peripherical-sharing
+RuntimeDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target

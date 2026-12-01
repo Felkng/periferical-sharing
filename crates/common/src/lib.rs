@@ -7,17 +7,17 @@ pub const DEFAULT_TRANSFER_PORT: u16 = 53319;
 pub const DISCOVERY_MULTICAST_ADDR: &str = "224.0.0.167";
 
 #[cfg(not(target_os = "macos"))]
-pub const DEFAULT_DATA_DIR: &str = "/var/lib/periferical-sharing";
+pub const DEFAULT_DATA_DIR: &str = "/var/lib/peripherical-sharing";
 #[cfg(not(target_os = "macos"))]
-pub const DEFAULT_SOCKET_PATH: &str = "/run/periferical-sharing/daemon.sock";
+pub const DEFAULT_SOCKET_PATH: &str = "/run/peripherical-sharing/daemon.sock";
 
 #[cfg(target_os = "macos")]
-pub const DEFAULT_DATA_DIR: &str = "/Library/Application Support/periferical-sharing";
+pub const DEFAULT_DATA_DIR: &str = "/Library/Application Support/peripherical-sharing";
 #[cfg(target_os = "macos")]
-pub const DEFAULT_SOCKET_PATH: &str = "/tmp/periferical-sharing.sock";
+pub const DEFAULT_SOCKET_PATH: &str = "/tmp/peripherical-sharing.sock";
 
 pub fn default_data_dir() -> std::path::PathBuf {
-    if let Ok(dir) = std::env::var("PERIFERICAL_SHARING_DATA_DIR") {
+    if let Ok(dir) = std::env::var("PERIPHERICAL_SHARING_DATA_DIR") {
         return std::path::PathBuf::from(dir);
     }
     #[cfg(target_os = "macos")]
@@ -26,7 +26,7 @@ pub fn default_data_dir() -> std::path::PathBuf {
             let user_dir = std::path::PathBuf::from(home)
                 .join("Library")
                 .join("Application Support")
-                .join("periferical-sharing");
+                .join("peripherical-sharing");
             if unsafe { libc::geteuid() } != 0 {
                 return user_dir;
             }
@@ -40,7 +40,7 @@ pub fn default_data_dir() -> std::path::PathBuf {
                 return std::path::PathBuf::from(home)
                     .join(".local")
                     .join("share")
-                    .join("periferical-sharing");
+                    .join("peripherical-sharing");
             }
         }
         std::path::PathBuf::from(DEFAULT_DATA_DIR)
@@ -48,7 +48,7 @@ pub fn default_data_dir() -> std::path::PathBuf {
 }
 
 pub fn default_socket_path() -> std::path::PathBuf {
-    if let Ok(sock) = std::env::var("PERIFERICAL_SHARING_SOCKET") {
+    if let Ok(sock) = std::env::var("PERIPHERICAL_SHARING_SOCKET") {
         return std::path::PathBuf::from(sock);
     }
     #[cfg(target_os = "macos")]
@@ -62,7 +62,7 @@ pub fn default_socket_path() -> std::path::PathBuf {
             if root_sock.exists() {
                 return root_sock.to_path_buf();
             }
-            return std::path::PathBuf::from("/tmp/periferical-sharing.sock");
+            return std::path::PathBuf::from("/tmp/peripherical-sharing.sock");
         }
         std::path::PathBuf::from(DEFAULT_SOCKET_PATH)
     }

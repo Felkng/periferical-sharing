@@ -3,10 +3,10 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.felkng.periferical-sharingd</string>
+    <string>com.felkng.peripherical-sharingd</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/usr/local/bin/periferical-sharingd</string>
+        <string>/usr/local/bin/peripherical-sharingd</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -16,12 +16,12 @@
     <string>Interactive</string>
     <key>EnvironmentVariables</key>
     <dict>
-        <key>PERIFERICAL_SHARING_SOCKET</key>
-        <string>/tmp/periferical-sharing.sock</string>
+        <key>PERIPHERICAL_SHARING_SOCKET</key>
+        <string>/tmp/peripherical-sharing.sock</string>
     </dict>
     <key>StandardOutPath</key>
-    <string>/tmp/periferical-sharingd.log</string>
+    <string>/tmp/peripherical-sharingd.log</string>
     <key>StandardErrorPath</key>
-    <string>/tmp/periferical-sharingd.err.log</string>
+    <string>/tmp/peripherical-sharingd.err.log</string>
 </dict>
 </plist>

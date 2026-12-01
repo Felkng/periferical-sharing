@@ -1,10 +1,10 @@
 [package]
-name = "periferical-sharingd"
+name = "peripherical-sharingd"
 version.workspace = true
 edition.workspace = true
 
 [[bin]]
-name = "periferical-sharingd"
+name = "peripherical-sharingd"
 path = "src/main.rs"
 
 [dependencies]

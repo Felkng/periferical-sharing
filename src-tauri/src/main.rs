@@ -20,12 +20,12 @@ async fn ipc_call(req: &IpcRequest) -> Result<IpcResponse, String> {
     let mut stream = UnixStream::connect(&path).await.map_err(|_| {
         if cfg!(target_os = "macos") {
             format!(
-                "Daemon periferical-sharingd offline ({}). Execute: brew services start periferical-sharing",
+                "Daemon peripherical-sharingd offline ({}). Execute: brew services start peripherical-sharing",
                 path.display()
             )
         } else {
             format!(
-                "Daemon periferical-sharingd offline ({}). Execute: sudo systemctl start periferical-sharingd",
+                "Daemon peripherical-sharingd offline ({}). Execute: sudo systemctl start peripherical-sharingd",
                 path.display()
             )
         }
@@ -312,5 +312,5 @@ fn main() {
             list_audio_devices,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running periferical-sharing");
+        .expect("error while running peripherical-sharing");
 }

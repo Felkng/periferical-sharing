@@ -1,10 +1,10 @@
 [Unit]
-Description=Periferical Sharing Desktop Notifier
+Description=Peripherical Sharing Desktop Notifier
 After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/periferical-sharing-ctl watch-notify
+ExecStart=/usr/bin/peripherical-sharing-ctl watch-notify
 Restart=always
 RestartSec=3
 

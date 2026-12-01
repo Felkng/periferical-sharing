@@ -1,10 +1,10 @@
 [Desktop Entry]
-Name=Periferical Sharing
+Name=Peripherical Sharing
 Comment=Compartilhe teclado e mouse na rede local (estilo LocalSend)
-Exec=periferical-sharing
-Icon=periferical-sharing
+Exec=peripherical-sharing
+Icon=peripherical-sharing
 Terminal=false
 Type=Application
 Categories=Utility;Network;
-StartupWMClass=periferical-sharing
+StartupWMClass=peripherical-sharing
 Keywords=kvm;mouse;keyboard;lan;sharing;localsend;

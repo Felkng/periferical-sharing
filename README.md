@@ -1,4 +1,4 @@
-# Periferical Sharing
+# Peripherical Sharing
 
 Aplicação para compartilhar teclado e mouse entre computadores (**Linux** e **macOS**) na mesma rede Wi-Fi/LAN, inspirada no **LocalSend**.
 
@@ -12,8 +12,8 @@ Compatível com compartilhamento bidirecional:
 * **Descoberta automática na LAN** (UDP `53318`) sem precisar digitar IP ou configurar Avahi/Bonjour manualmente.
 * **Pareamento seguro com TLS** (TCP `53319`) e verificação de código fingerprint de 8 caracteres.
 * **Execução contínua em segundo plano**:
-  * No **Linux**: via `systemd` (`periferical-sharingd`)
-  * No **macOS**: via `launchd` ou `brew services` (`periferical-sharing`)
+  * No **Linux**: via `systemd` (`peripherical-sharingd`)
+  * No **macOS**: via `launchd` ou `brew services` (`peripherical-sharing`)
 * **Alternância exclusiva por atalho** (`Super + Ctrl + P` no Linux / `Cmd + Ctrl + P` no macOS), funcionando nos dois sentidos sem troca acidental pelas bordas da tela.
 * **Failsafe automático:** se a rede cair ou o dispositivo remoto desconectar, teclado e mouse retornam imediatamente para o computador local.
 * **Notificações nativas:**
@@ -33,26 +33,26 @@ Você pode instalar com o Homebrew diretamente a partir do repositório:
 make brew-install
 
 # Método 2 (Direto com Homebrew):
-brew install "$PWD/Formula/periferical-sharing.rb"
+brew install "$PWD/Formula/peripherical-sharing.rb"
 ```
 
 Se preferir registrar o repositório como um Tap local do Homebrew:
 ```bash
-brew tap-new local/periferical-sharing
-cp Formula/periferical-sharing.rb "$(brew --repository local/periferical-sharing)/Formula/"
-brew install local/periferical-sharing/periferical-sharing
+brew tap-new local/peripherical-sharing
+cp Formula/peripherical-sharing.rb "$(brew --repository local/peripherical-sharing)/Formula/"
+brew install local/peripherical-sharing/peripherical-sharing
 ```
 
 ### Iniciar o serviço em segundo plano no macOS
 
 ```bash
-brew services start periferical-sharing
+brew services start peripherical-sharing
 ```
 
 Para parar ou reiniciar:
 ```bash
-brew services restart periferical-sharing
-brew services stop periferical-sharing
+brew services restart peripherical-sharing
+brew services stop peripherical-sharing
 ```
 
 ### Opção 2: Instalação Manual com Makefile
@@ -67,7 +67,7 @@ make macos-install  # compila, instala em /usr/local/bin e registra o LaunchAgen
 No macOS, para permitir que o daemon capture atalhos globais e intercepte/sintetize eventos de teclado e mouse, você precisa conceder permissão de Acessibilidade:
 
 1. Abra **Ajustes do Sistema** (System Settings) → **Privacidade e Segurança** (Privacy & Security) → **Acessibilidade** (Accessibility).
-2. Clique no `+` e adicione `/usr/local/bin/periferical-sharingd` (ou o executável instalado pelo Homebrew em `$(brew --prefix)/bin/periferical-sharingd`).
+2. Clique no `+` e adicione `/usr/local/bin/peripherical-sharingd` (ou o executável instalado pelo Homebrew em `$(brew --prefix)/bin/peripherical-sharingd`).
 3. Certifique-se de que a chave está **ativada** (azul).
 
 ---
@@ -96,12 +96,12 @@ make update
 
 ## Como usar
 
-1. Inicie o daemon nos computadores que deseja conectar (`brew services start periferical-sharing` no macOS ou `sudo systemctl start periferical-sharingd` no Linux).
+1. Inicie o daemon nos computadores que deseja conectar (`brew services start peripherical-sharing` no macOS ou `sudo systemctl start peripherical-sharingd` no Linux).
 2. Na aba **Rede Local**, clique em **Parear** no computador encontrado e clique em **Aceitar e Salvar** no outro. Sem a interface (por exemplo, no macOS instalado pelo Homebrew), use o CLI:
    ```bash
-   periferical-sharing-ctl status                 # lista os computadores descobertos e o device_id
-   periferical-sharing-ctl pair <device_id>       # no computador que pede o pareamento
-   periferical-sharing-ctl accept                 # no computador que recebe o pedido
+   peripherical-sharing-ctl status                 # lista os computadores descobertos e o device_id
+   peripherical-sharing-ctl pair <device_id>       # no computador que pede o pareamento
+   peripherical-sharing-ctl accept                 # no computador que recebe o pedido
    ```
 3. Pronto! Você já pode fechar o aplicativo nos dois computadores. A conexão ficará salva e ativa em segundo plano.
 4. Pressione o atalho para alternar os periféricos para o computador conectado, e o mesmo atalho novamente para retornar ao computador inicial:

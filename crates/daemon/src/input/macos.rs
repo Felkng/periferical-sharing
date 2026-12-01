@@ -533,7 +533,7 @@ pub async fn run_input_manager(
     let has_access = unsafe { AXIsProcessTrusted() };
     if !has_access {
         warn!(
-            "⚠️ Permissão de Acessibilidade não concedida ao periferical-sharingd. \
+            "⚠️ Permissão de Acessibilidade não concedida ao peripherical-sharingd. \
              Vá em: Preferências do Sistema -> Privacidade e Segurança -> Acessibilidade e habilite este app."
         );
     } else {

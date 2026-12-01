@@ -9,9 +9,9 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 
 #[derive(Parser)]
-#[command(name = "periferical-sharing-ctl", about = "CLI de controle do periferical-sharing")]
+#[command(name = "peripherical-sharing-ctl", about = "CLI de controle do peripherical-sharing")]
 struct Cli {
-    #[arg(long, env = "PERIFERICAL_SHARING_SOCKET", default_value_os_t = default_socket_path())]
+    #[arg(long, env = "PERIPHERICAL_SHARING_SOCKET", default_value_os_t = default_socket_path())]
     socket: PathBuf,
 
     #[command(subcommand)]
@@ -101,7 +101,7 @@ async fn main() -> Result<()> {
                             println!("\nSolicitações de pareamento pendentes ({}):", st.pending_requests.len());
                             for req in &st.pending_requests {
                                 println!(
-                                    "  * {} [{}] ({}) id={}\n    -> Aceitar: periferical-sharing-ctl accept {}\n    -> Recusar: periferical-sharing-ctl reject {}",
+                                    "  * {} [{}] ({}) id={}\n    -> Aceitar: peripherical-sharing-ctl accept {}\n    -> Recusar: peripherical-sharing-ctl reject {}",
                                     req.alias, req.short_fingerprint, req.ip, req.device_id, req.request_id, req.request_id
                                 );
                             }
@@ -227,7 +227,7 @@ async fn send_request(socket: &PathBuf, req: &IpcRequest) -> Result<IpcResponse>
     Ok(resp)
 }
 
-const REMOTE_AUDIO_SINK_NAME: &str = "periferical_sharing_remote";
+const REMOTE_AUDIO_SINK_NAME: &str = "peripherical_sharing_remote";
 
 #[derive(Default)]
 struct AudioBridgeState {
@@ -273,14 +273,14 @@ async fn handle_event_notify(ev: DaemonEvent, audio: &mut AudioBridgeState) {
             let name = target_alias.unwrap_or_else(|| "Dispositivo remoto".to_string());
             send_notification(
                 "normal",
-                "Periferical Sharing",
+                "Peripherical Sharing",
                 &format!("Teclado e mouse ativos em: {}", name),
             );
         }
         DaemonEvent::ControlSwitched { remote: false, .. } => {
             send_notification(
                 "low",
-                "Periferical Sharing",
+                "Peripherical Sharing",
                 "Teclado e mouse retornaram para este computador",
             );
         }
@@ -311,7 +311,7 @@ async fn handle_event_notify(ev: DaemonEvent, audio: &mut AudioBridgeState) {
                 "critical",
                 "Pedido de Pareamento",
                 &format!(
-                    "{} ({}) quer parear. Código: {}. Abra o Periferical Sharing para aceitar.",
+                    "{} ({}) quer parear. Código: {}. Abra o Peripherical Sharing para aceitar.",
                     request.alias, request.ip, request.short_fingerprint
                 ),
             );
@@ -322,7 +322,7 @@ async fn handle_event_notify(ev: DaemonEvent, audio: &mut AudioBridgeState) {
             } else {
                 format!("Pareamento com {} foi recusado.", alias)
             };
-            send_notification("normal", "Periferical Sharing", &body);
+            send_notification("normal", "Peripherical Sharing", &body);
         }
         DaemonEvent::StateChanged { status } => {
             sync_local_tcp_audio_server(&status.peripherals);
@@ -399,7 +399,7 @@ async fn enable_remote_audio_tunnel(audio: &mut AudioBridgeState, server_ip: &st
             "module-tunnel-sink",
             &server_arg,
             &sink_arg,
-            "sink_properties=device.description=Periferical_Sharing_Audio",
+            "sink_properties=device.description=Peripherical_Sharing_Audio",
         ])
         .output()
     {
@@ -477,7 +477,7 @@ fn send_notification(urgency: &str, title: &str, body: &str) {
     #[cfg(not(target_os = "macos"))]
     {
         let _ = Command::new("notify-send")
-            .args(["-a", "Periferical Sharing", "-u", urgency, title, body])
+            .args(["-a", "Peripherical Sharing", "-u", urgency, title, body])
             .spawn();
     }
 }

@@ -20,7 +20,7 @@ pub fn load_or_create_identity(data_dir: &Path, device_id: &str) -> Result<TlsId
 
     if !cert_path.exists() || !key_path.exists() {
         let subject_alt_names = vec![
-            format!("{device_id}.periferical-sharing.local"),
+            format!("{device_id}.peripherical-sharing.local"),
             "localhost".to_string(),
         ];
         let certified = rcgen::generate_simple_self_signed(subject_alt_names)

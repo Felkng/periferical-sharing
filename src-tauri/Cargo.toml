@@ -1,5 +1,5 @@
 [package]
-name = "periferical-sharing"
+name = "peripherical-sharing"
 version.workspace = true
 edition.workspace = true
 

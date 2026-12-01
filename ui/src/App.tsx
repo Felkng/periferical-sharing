@@ -117,7 +117,7 @@ export default function App() {
 
     const unlistenOffline = listen("daemon-offline", () => {
       setOfflineMsg(
-        "Daemon periferical-sharingd offline. Inicie o serviço com: brew services start periferical-sharing (macOS) ou sudo systemctl start periferical-sharingd (Linux)"
+        "Daemon peripherical-sharingd offline. Inicie o serviço com: brew services start peripherical-sharing (macOS) ou sudo systemctl start peripherical-sharingd (Linux)"
       );
     });
 
@@ -243,7 +243,7 @@ export default function App() {
             <Keyboard size={20} />
           </div>
           <div>
-            <div className="brand-title">Periferical</div>
+            <div className="brand-title">Peripherical</div>
             <div className="brand-sub">Sharing</div>
           </div>
         </div>
@@ -394,7 +394,7 @@ export default function App() {
                 {status.discovered.length === 0 ? (
                   <div className="empty-box">
                     <Radio size={28} />
-                    <p>Procurando outros computadores com Periferical Sharing na rede...</p>
+                    <p>Procurando outros computadores com Peripherical Sharing na rede...</p>
                     <span className="muted">
                       Certifique-se de que o serviço esteja rodando no notebook conectado ao mesmo Wi-Fi.
                     </span>
@@ -779,7 +779,7 @@ export default function App() {
                   <h3>Execução automática em segundo plano</h3>
                   <p>
                     Você pode fechar esta janela quando quiser. O daemon{" "}
-                    <code>periferical-sharingd</code> permanece ativo no sistema consumindo pouca memória e reconecta automaticamente aos seus dispositivos salvos.
+                    <code>peripherical-sharingd</code> permanece ativo no sistema consumindo pouca memória e reconecta automaticamente aos seus dispositivos salvos.
                   </p>
                 </div>
               </section>

@@ -1,10 +1,10 @@
 [package]
-name = "periferical-sharing-ctl"
+name = "peripherical-sharing-ctl"
 version.workspace = true
 edition.workspace = true
 
 [[bin]]
-name = "periferical-sharing-ctl"
+name = "peripherical-sharing-ctl"
 path = "src/main.rs"
 
 [dependencies]

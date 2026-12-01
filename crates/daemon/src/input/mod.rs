@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-pub const VIRTUAL_DEVICE_NAME: &str = "periferical-sharing-virtual-input";
+pub const VIRTUAL_DEVICE_NAME: &str = "peripherical-sharing-virtual-input";
 
 // Canonical key constants (matching standard Linux evdev codes)
 pub const KEY_ESC: u16 = 1;
