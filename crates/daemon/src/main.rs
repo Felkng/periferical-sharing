@@ -7,8 +7,7 @@ mod tls;
 
 use anyhow::Result;
 use common::config::{AppConfig, PeersStore};
-use common::{DEFAULT_DATA_DIR, DEFAULT_SOCKET_PATH};
-use std::path::PathBuf;
+use common::{default_data_dir, default_socket_path};
 use tokio::sync::mpsc;
 use tokio_rustls::TlsAcceptor;
 use tracing::{error, info};
@@ -27,12 +26,8 @@ async fn main() -> Result<()> {
 
     let _ = rustls::crypto::ring::default_provider().install_default();
 
-    let data_dir = std::env::var("PERIFERICAL_SHARING_DATA_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(DEFAULT_DATA_DIR));
-    let socket_path = std::env::var("PERIFERICAL_SHARING_SOCKET")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(DEFAULT_SOCKET_PATH));
+    let data_dir = default_data_dir();
+    let socket_path = default_socket_path();
 
     let config = AppConfig::load_or_create(&data_dir)?;
     let peers = PeersStore::load_or_create(&data_dir)?;

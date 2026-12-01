@@ -11,9 +11,8 @@ path = "src/main.rs"
 anyhow.workspace = true
 chrono.workspace = true
 common.workspace = true
-evdev = { version = "0.12", features = ["tokio"] }
 if-addrs = "0.13"
-libc = "0.2"
+libc.workspace = true
 rcgen = { version = "0.13", default-features = false, features = ["pem", "ring"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-pemfile = "2"
@@ -25,3 +24,6 @@ tokio-rustls = "0.26"
 tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev = { version = "0.12", features = ["tokio"] }

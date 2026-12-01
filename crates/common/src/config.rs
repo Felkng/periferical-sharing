@@ -30,9 +30,21 @@ impl ShortcutConfig {
         self.keys
             .iter()
             .map(|k| match k.as_str() {
-                "LEFTMETA" | "RIGHTMETA" => "Super".to_string(),
+                "LEFTMETA" | "RIGHTMETA" => {
+                    if cfg!(target_os = "macos") {
+                        "Cmd".to_string()
+                    } else {
+                        "Super".to_string()
+                    }
+                }
                 "LEFTCTRL" | "RIGHTCTRL" => "Ctrl".to_string(),
-                "LEFTALT" | "RIGHTALT" => "Alt".to_string(),
+                "LEFTALT" | "RIGHTALT" => {
+                    if cfg!(target_os = "macos") {
+                        "Option".to_string()
+                    } else {
+                        "Alt".to_string()
+                    }
+                }
                 "LEFTSHIFT" | "RIGHTSHIFT" => "Shift".to_string(),
                 other => other.to_string(),
             })
@@ -85,11 +97,16 @@ pub struct AppConfig {
 
 impl AppConfig {
     pub fn new_default() -> Self {
+        let fallback_host = if cfg!(target_os = "macos") {
+            "macbook".to_string()
+        } else {
+            "arch-linux".to_string()
+        };
         let host = hostname::get()
             .ok()
             .and_then(|h| h.into_string().ok())
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "arch-linux".to_string());
+            .unwrap_or(fallback_host);
 
         Self {
             device_id: Uuid::new_v4().to_string(),
@@ -208,7 +225,12 @@ mod tests {
     #[test]
     fn shortcut_default_label() {
         let sc = ShortcutConfig::default();
-        assert_eq!(sc.display_label(), "Super + Ctrl + P");
+        let expected = if cfg!(target_os = "macos") {
+            "Cmd + Ctrl + P"
+        } else {
+            "Super + Ctrl + P"
+        };
+        assert_eq!(sc.display_label(), expected);
     }
 
     #[test]

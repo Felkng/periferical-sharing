@@ -113,22 +113,32 @@ async fn handle_ipc_client(
             }
         }
         IpcRequest::RespondPair { request_id, accept } => {
-            let entry = state.pending_pairs.write().await.remove(&request_id);
+            let mut map = state.pending_pairs.write().await;
+            let key = if map.contains_key(&request_id) {
+                Some(request_id)
+            } else {
+                map.iter()
+                    .find(|(_, v)| v.request.device_id == request_id)
+                    .map(|(k, _)| k.clone())
+            };
+            let entry = key.and_then(|k| map.remove(&k));
             match entry {
                 Some(e) => {
                     let _ = e.responder.send(accept);
                     let msg = if accept {
-                        format!("Pareamento com {} aceito", e.request.alias)
+                        format!("Pareamento com {} aceito e salvo", e.request.alias)
                     } else {
                         format!("Pareamento com {} recusado", e.request.alias)
                     };
+                    drop(map);
+                    state.emit_state_changed().await;
                     IpcResponse::Ok {
                         message: Some(msg),
                         data: Some(state.build_status().await),
                     }
                 }
                 None => IpcResponse::Error {
-                    message: "Solicitação de pareamento não encontrada ou expirada".to_string(),
+                    message: "Solicitação de pareamento não encontrada ou expirada (limite de 60s)".to_string(),
                 },
             }
         }
