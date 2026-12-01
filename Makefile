@@ -1,7 +1,7 @@
 LAN_SUBNET ?= 192.168.1.0/24
 PREFIX ?= /usr/local
 
-.PHONY: all deps ui test build release dev package install update enable-services ufw clean \
+.PHONY: all deps ui test build release dev package install update migrate-legacy enable-services ufw clean \
         macos-deps macos-build macos-install macos-services brew-install
 
 all: build
@@ -59,12 +59,47 @@ install: deps
 	$(MAKE) enable-services
 	$(MAKE) ufw
 
-update:
+migrate-legacy:
+	@ORIGIN_URL="$$(git remote get-url origin 2>/dev/null || true)"; \
+	if echo "$$ORIGIN_URL" | grep -q 'periferical-sharing'; then \
+		NEW_URL="$$(echo "$$ORIGIN_URL" | sed 's/periferical-sharing/peripherical-sharing/g')"; \
+		echo "Atualizando URL do git remote origin para peripherical-sharing..."; \
+		git remote set-url origin "$$NEW_URL"; \
+	fi
+	@if [ "$$(uname -s)" = "Linux" ]; then \
+		if pacman -Q periferical-sharing >/dev/null 2>&1 || [ -f /usr/lib/systemd/system/periferical-sharingd.service ]; then \
+			echo "Detectada instalação antiga (periferical-sharing). Migrando para peripherical-sharing..."; \
+			sudo systemctl disable --now periferical-sharingd 2>/dev/null || true; \
+			systemctl --user disable --now periferical-sharing-notify 2>/dev/null || true; \
+			sudo pacman -Rns --noconfirm periferical-sharing 2>/dev/null || true; \
+		fi; \
+		if [ -d /var/lib/periferical-sharing ] && [ ! -d /var/lib/peripherical-sharing ]; then \
+			echo "Migrando dados e pareamentos de /var/lib/periferical-sharing..."; \
+			sudo mv /var/lib/periferical-sharing /var/lib/peripherical-sharing; \
+		fi; \
+	elif [ "$$(uname -s)" = "Darwin" ]; then \
+		if [ -f "$(HOME)/Library/LaunchAgents/com.felkng.periferical-sharingd.plist" ]; then \
+			echo "Detectada instalação antiga no macOS (periferical-sharing). Migrando..."; \
+			launchctl unload -w "$(HOME)/Library/LaunchAgents/com.felkng.periferical-sharingd.plist" 2>/dev/null || true; \
+			rm -f "$(HOME)/Library/LaunchAgents/com.felkng.periferical-sharingd.plist"; \
+			rm -f "$(PREFIX)/bin/periferical-sharingd" "$(PREFIX)/bin/periferical-sharing-ctl"; \
+		fi; \
+		if [ -d "$(HOME)/Library/Application Support/periferical-sharing" ] && [ ! -d "$(HOME)/Library/Application Support/peripherical-sharing" ]; then \
+			mv "$(HOME)/Library/Application Support/periferical-sharing" "$(HOME)/Library/Application Support/peripherical-sharing"; \
+		fi; \
+	fi
+
+update: migrate-legacy
 	git pull --ff-only origin main
-	cd packaging && makepkg -sfi
-	$(MAKE) ufw
-	sudo systemctl restart peripherical-sharingd
-	systemctl --user restart peripherical-sharing-notify
+	@if [ "$$(uname -s)" = "Darwin" ]; then \
+		$(MAKE) macos-install; \
+	else \
+		(cd packaging && makepkg -sfi); \
+		$(MAKE) ufw; \
+		$(MAKE) enable-services; \
+		sudo systemctl restart peripherical-sharingd; \
+		systemctl --user restart peripherical-sharing-notify; \
+	fi
 
 enable-services:
 	sudo systemctl enable --now peripherical-sharingd
